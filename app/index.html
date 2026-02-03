@@ -3,7 +3,8 @@
  <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UNO Online</title>
+  <title>UNO Multijugador Local y en Línea</title>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
         body {
             box-sizing: border-box;
@@ -69,6 +70,16 @@
 
         .player.ai.current {
             background: #3498db;
+            color: white;
+        }
+
+        .player.remote {
+            background: rgba(46, 204, 113, 0.5);
+            border: 2px solid #2ecc71;
+        }
+
+        .player.remote.current {
+            background: #2ecc71;
             color: white;
         }
 
@@ -205,6 +216,14 @@
             background: #2980b9;
         }
 
+        .btn.success {
+            background: #2ecc71;
+        }
+
+        .btn.success:hover {
+            background: #27ae60;
+        }
+
         .btn:disabled {
             background: #7f8c8d;
             cursor: not-allowed;
@@ -319,6 +338,7 @@
         }
 
         .status-online { background: #27ae60; }
+        .status-pending { background: #f39c12; }
 
         .chat-area {
             background: rgba(0, 0, 0, 0.3);
@@ -376,6 +396,10 @@
         .message.ai {
             color: #9b59b6;
             font-style: italic;
+        }
+
+        .message.remote {
+            color: #2ecc71;
         }
 
         .game-modes {
@@ -499,6 +523,75 @@
             100% { transform: rotate(360deg); }
         }
 
+        /* Estilos para conexión remota */
+        .room-info {
+            background: rgba(46, 204, 113, 0.2);
+            border: 2px solid #2ecc71;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .room-code {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            margin: 15px 0;
+            font-family: monospace;
+        }
+
+        .pending-players {
+            background: rgba(241, 196, 15, 0.2);
+            border: 2px solid #f39c12;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .pending-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            border-left: 4px solid #f39c12;
+        }
+
+        .join-room-section {
+            background: rgba(52, 152, 219, 0.2);
+            border: 2px solid #3498db;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+
+        .connection-status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .connection-status.connecting {
+            background: #f39c12;
+        }
+
+        .connection-status.connected {
+            background: #2ecc71;
+        }
+
+        .connection-status.error {
+            background: #e74c3c;
+        }
+
         @media (max-width: 768px) {
             .game-board {
                 grid-template-columns: 1fr;
@@ -518,10 +611,27 @@
  <body>
   <div class="container"><!-- Lobby -->
    <div class="lobby" id="lobby">
-    <h1>🎮 Juegos de Cartas Multijugador Local</h1>
-    <p>Varios jugadores juegan en un mismo dispositivo por turnos</p>
+    <h1>🎮 Juegos de Cartas Multijugador</h1>
+    <p>Juega localmente en el mismo dispositivo o en línea con jugadores remotos</p>
     <div class="local-info">
-     🏠 <strong>Modo Local:</strong> Todos los jugadores comparten el mismo dispositivo. Cada uno juega en su turno y pasa el dispositivo al siguiente jugador. ¡También puedes añadir jugadores IA para jugar con menos personas!
+     🎯 <strong>Modos de juego:</strong> Juega localmente (todos en el mismo dispositivo), con jugadores IA, o invita jugadores remotos en línea para una experiencia multijugador completa.
+    </div><!-- Sección para unirse a una sala remota -->
+    <div class="join-room-section" id="joinRemoteSection" style="display: block;">
+     <h3>🔗 ¿Te invitaron a una sala?</h3>
+     <p style="font-size: 15px; opacity: 0.9; margin: 15px 0;">Si un amigo creó una sala y te compartió un código, ingrésalo aquí para unirte a su partida en línea.</p>
+     <div class="input-group"><input type="text" id="remoteRoomCode" placeholder="Código de 6 caracteres" maxlength="6" style="text-transform: uppercase;"> <input type="text" id="remotePlayerName" placeholder="Tu nombre" maxlength="15"> <button class="btn success" onclick="joinRemoteRoom()">🌐 Conectar a Sala</button>
+     </div>
+     <div style="background: rgba(52, 152, 219, 0.2); border-left: 4px solid #3498db; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; font-size: 14px;"><strong>💡 ¿Cómo funciona?</strong><br>
+       • El host (quien crea la sala) selecciona un modo de juego abajo<br>
+       • Automáticamente se genera un código de 6 caracteres (ej: ABC123)<br>
+       • El host comparte ese código contigo por WhatsApp, Discord, etc.<br>
+       • Tú ingresas el código aquí y tu nombre para conectarte<br>
+       • El host debe aprobar tu solicitud para que entres a la sala
+     </div>
+    </div>
+    <div style="text-align: center; margin: 30px 0; opacity: 0.6;">
+     <div style="height: 1px; background: rgba(255,255,255,0.3); margin: 20px 0;"></div>
+     <p style="font-size: 14px;">O crea tu propia sala seleccionando un modo de juego ⬇️</p>
     </div><!-- Selector de modalidad -->
     <div class="game-modes" id="gameModes">
      <h3>🎯 Selecciona una modalidad:</h3>
@@ -531,8 +641,8 @@
         🎯
        </div>
        <h4>UNO Clásico</h4>
-       <p>El UNO original con reglas tradicionales: 76 cartas numéricas (0-9), 24 cartas de acción (+2, Prohibido, Reversa) y 8 comodines (Cambio color y +4).</p>
-       <div class="mode-details"><small>• 108 cartas • Reglas originales • Tradicional</small>
+       <p>El UNO original con reglas tradicionales: 100 cartas numéricas (0-9), 56 cartas de acción (+2, Prohibido, Reversa) y 8 comodines (Cambio color y +4).</p>
+       <div class="mode-details"><small>• 178 cartas • Reglas originales • Tradicional</small>
        </div>
       </div>
       <div class="game-mode" onclick="selectGameMode('uno-express')">
@@ -540,8 +650,8 @@
         🚀
        </div>
        <h4>UNO Express</h4>
-       <p>UNO acelerado con más cartas de acción: 80 números, múltiples +2, +4, +6 multicolor, prohibidos y reversas para partidas más dinámicas.</p>
-       <div class="mode-details"><small>• 168 cartas • +6 multicolor • Más acción</small>
+       <p>UNO acelerado con más cartas de acción: 45 números, múltiples +1, +2 multicolor, prohibidos y reversas para partidas más dinámicas.</p>
+       <div class="mode-details"><small>• 80 cartas • +4 multicolor • Menos acción</small>
        </div>
       </div>
       <div class="game-mode" onclick="selectGameMode('dos-express')">
@@ -550,7 +660,7 @@
        </div>
        <h4>DOS Express</h4>
        <p>Modalidad DOS donde puedes jugar dos cartas del mismo número. Incluye comodines DOS especiales y comodines # que igualan las cartas del oponente.</p>
-       <div class="mode-details"><small>• 172 cartas • Comodín DOS • Comodín #</small>
+       <div class="mode-details"><small>• 85 cartas • Comodín DOS • Comodín #</small>
        </div>
       </div>
       <div class="game-mode" onclick="selectGameMode('uno-flip')">
@@ -577,16 +687,28 @@
        </div>
        <h4>UNO No Merci</h4>
        <p>La versión más extrema con cartas devastadoras: +4, +6, +10 y +15. Sin piedad para los oponentes en esta modalidad brutal.</p>
-       <div class="mode-details"><small>• 200 cartas • +10 y +15 • Sin piedad</small>
+       <div class="mode-details"><small>• 230 cartas • +10 y +15 • Sin piedad</small>
        </div>
       </div>
      </div>
     </div><!-- Configuración de jugadores -->
     <div class="selected-mode" id="selectedMode" style="display: none;">
      <h3 id="selectedModeTitle"></h3>
-     <p id="selectedModeDescription"></p>
-     <div class="input-group"><input type="text" id="playerName" placeholder="Nombre del jugador" maxlength="15"> <button class="btn" onclick="addPlayer()">➕ Añadir Jugador</button> <button class="btn secondary" onclick="addAIPlayer()">🤖 Añadir IA</button>
+     <p id="selectedModeDescription"></p><!-- Información de sala remota (solo para el host) -->
+     <div class="room-info" id="roomInfo" style="display: none;">
+      <h4>🌐 Sala creada - Comparte este código:</h4>
+      <div class="room-code" id="roomCode">
+       Generando...
+      </div>
+      <p style="font-size: 14px; opacity: 0.9;">Los jugadores remotos pueden conectarse usando este código</p><span class="connection-status connected">Sala activa</span>
+     </div><!-- Jugadores pendientes de aprobación -->
+     <div class="pending-players" id="pendingPlayersSection" style="display: none;">
+      <h4>⏳ Jugadores esperando aprobación:</h4>
+      <div id="pendingPlayersContainer"></div>
      </div>
+     <div class="input-group"><input type="text" id="playerName" placeholder="Nombre del jugador" maxlength="15"> <button class="btn" onclick="addPlayer()">➕ Local</button> <button class="btn secondary" onclick="addAIPlayer()">🤖 IA</button>
+     </div>
+     <p style="font-size: 13px; opacity: 0.8; margin: 10px 0;"><strong>Local:</strong> Jugador en este dispositivo • <strong>IA:</strong> Jugador automático</p>
      <div class="waiting-players">
       <h4>👥 Jugadores añadidos (<span id="playerCount">0</span>/8):</h4>
       <div id="playersContainer"></div>
@@ -645,7 +767,7 @@
    </div><!-- Botón DOS --> <button class="uno-button" id="dosButton" onclick="callDos()" style="display: none;">¡DOS!</button>
   </div>
   <script>
-        // Sistema de juego local
+        // Sistema de juego local y en línea con PeerJS
         class LocalGame {
             constructor() {
                 this.players = [];
@@ -659,6 +781,414 @@
                 this.gameMode = '';
                 this.chatMessages = [];
                 this.aiPlayerCount = 0;
+                
+                // PeerJS
+                this.peer = null;
+                this.isHost = false;
+                this.connections = {}; // peerId -> connection
+                this.pendingPlayers = {}; // peerId -> {name, connection}
+                this.roomCode = null;
+            }
+
+            // Crear sala como host
+            createRoom() {
+                if (this.peer) {
+                    showNotification('Ya tienes una sala creada', 'warning');
+                    return;
+                }
+
+                this.isHost = true;
+                
+                // Generar un ID de sala único y corto
+                const roomId = 'room_' + Math.random().toString(36).substr(2, 6).toUpperCase();
+                this.roomCode = roomId.split('_')[1];
+                
+                this.peer = new Peer(roomId, {
+                    debug: 0
+                });
+
+                this.peer.on('open', (id) => {
+                    document.getElementById('roomInfo').style.display = 'block';
+                    document.getElementById('roomCode').textContent = this.roomCode;
+                    showNotification('Sala creada correctamente', 'success');
+                    this.addToLog(`Sala creada con código: ${this.roomCode}`);
+                });
+
+                this.peer.on('connection', (conn) => {
+                    conn.on('open', () => {
+                        conn.on('data', (data) => {
+                            if (data.type === 'join_request') {
+                                this.handleJoinRequest(conn, data.playerName);
+                            } else if (data.type === 'play_card') {
+                                this.handleRemotePlayCard(conn.peer, data.cardIndex);
+                            } else if (data.type === 'draw_card') {
+                                this.handleRemoteDrawCard(conn.peer);
+                            } else if (data.type === 'select_color') {
+                                this.handleRemoteColorSelection(conn.peer, data.color);
+                            } else if (data.type === 'chat_message') {
+                                this.handleRemoteChatMessage(conn.peer, data.message);
+                            } else if (data.type === 'call_dos') {
+                                this.handleRemoteCallDos(conn.peer);
+                            }
+                        });
+                    });
+
+                    conn.on('close', () => {
+                        this.handlePlayerDisconnect(conn.peer);
+                    });
+                });
+
+                this.peer.on('error', (err) => {
+                    console.error('PeerJS error:', err);
+                    showNotification('Error de conexión: ' + err.type, 'error');
+                });
+            }
+
+            handleJoinRequest(conn, playerName) {
+                if (this.gameStarted) {
+                    conn.send({ type: 'join_rejected', reason: 'El juego ya comenzó' });
+                    conn.close();
+                    return;
+                }
+
+                if (this.players.length >= 8) {
+                    conn.send({ type: 'join_rejected', reason: 'Sala llena (máximo 8 jugadores)' });
+                    conn.close();
+                    return;
+                }
+
+                // Añadir a jugadores pendientes
+                this.pendingPlayers[conn.peer] = {
+                    name: playerName,
+                    connection: conn
+                };
+
+                this.updatePendingPlayersDisplay();
+                showNotification(`${playerName} quiere unirse`, 'info');
+            }
+
+            approvePlayer(peerId) {
+                const pending = this.pendingPlayers[peerId];
+                if (!pending) return;
+
+                const playerId = 'remote_' + peerId;
+                const player = {
+                    id: playerId,
+                    name: pending.name,
+                    isAI: false,
+                    isRemote: true,
+                    peerId: peerId
+                };
+
+                this.players.push(player);
+                this.connections[peerId] = pending.connection;
+
+                // Enviar confirmación al jugador remoto
+                pending.connection.send({
+                    type: 'join_accepted',
+                    playerId: playerId,
+                    gameMode: this.gameMode
+                });
+
+                delete this.pendingPlayers[peerId];
+                
+                this.updatePlayersDisplay();
+                this.updatePendingPlayersDisplay();
+                showNotification(`${pending.name} se unió a la sala`, 'success');
+            }
+
+            rejectPlayer(peerId) {
+                const pending = this.pendingPlayers[peerId];
+                if (!pending) return;
+
+                pending.connection.send({
+                    type: 'join_rejected',
+                    reason: 'Solicitud rechazada por el host'
+                });
+                pending.connection.close();
+
+                delete this.pendingPlayers[peerId];
+                this.updatePendingPlayersDisplay();
+                showNotification(`${pending.name} fue rechazado`, 'info');
+            }
+
+            updatePendingPlayersDisplay() {
+                const section = document.getElementById('pendingPlayersSection');
+                const container = document.getElementById('pendingPlayersContainer');
+                
+                if (!container) return;
+
+                const pendingCount = Object.keys(this.pendingPlayers).length;
+                
+                if (pendingCount === 0) {
+                    section.style.display = 'none';
+                    return;
+                }
+
+                section.style.display = 'block';
+                container.innerHTML = '';
+
+                Object.keys(this.pendingPlayers).forEach(peerId => {
+                    const pending = this.pendingPlayers[peerId];
+                    const pendingDiv = document.createElement('div');
+                    pendingDiv.className = 'pending-item';
+                    
+                    pendingDiv.innerHTML = `
+                        <div class="player-status">
+                            <span class="status-indicator status-pending"></span>
+                            <strong>${pending.name}</strong> <span style="opacity: 0.7;">🌐</span>
+                        </div>
+                        <div>
+                            <button class="btn success" onclick="game.approvePlayer('${peerId}')" style="padding: 5px 12px; font-size: 12px; margin-right: 5px;">✓ Aceptar</button>
+                            <button class="btn" onclick="game.rejectPlayer('${peerId}')" style="padding: 5px 12px; font-size: 12px; background: #e74c3c;">✗ Rechazar</button>
+                        </div>
+                    `;
+                    
+                    container.appendChild(pendingDiv);
+                });
+            }
+
+            // Cliente: unirse a una sala remota
+            joinRemoteRoom(roomCode, playerName) {
+                if (this.peer) {
+                    showNotification('Ya estás conectado', 'warning');
+                    return;
+                }
+
+                this.isHost = false;
+                
+                const myPeerId = 'player_' + Math.random().toString(36).substr(2, 9);
+                this.peer = new Peer(myPeerId, {
+                    debug: 0
+                });
+
+                this.peer.on('open', () => {
+                    const fullRoomId = 'room_' + roomCode;
+                    const conn = this.peer.connect(fullRoomId);
+
+                    conn.on('open', () => {
+                        conn.send({
+                            type: 'join_request',
+                            playerName: playerName
+                        });
+
+                        conn.on('data', (data) => {
+                            if (data.type === 'join_accepted') {
+                                this.handleJoinAccepted(conn, data);
+                            } else if (data.type === 'join_rejected') {
+                                this.handleJoinRejected(data.reason);
+                                this.peer.destroy();
+                                this.peer = null;
+                            } else if (data.type === 'game_state') {
+                                this.handleGameStateUpdate(data.state);
+                            } else if (data.type === 'request_action') {
+                                this.handleActionRequest(data);
+                            } else if (data.type === 'chat_message') {
+                                this.addChatMessage(data.messageType, data.content);
+                            } else if (data.type === 'game_log') {
+                                this.addToLog(data.message);
+                            }
+                        });
+
+                        this.connections['host'] = conn;
+                    });
+
+                    conn.on('error', (err) => {
+                        showNotification('Error al conectar con la sala', 'error');
+                        console.error(err);
+                    });
+                });
+
+                this.peer.on('error', (err) => {
+                    console.error('PeerJS error:', err);
+                    if (err.type === 'peer-unavailable') {
+                        showNotification('Sala no encontrada', 'error');
+                    } else {
+                        showNotification('Error de conexión: ' + err.type, 'error');
+                    }
+                    this.peer = null;
+                });
+            }
+
+            handleJoinAccepted(conn, data) {
+                showNotification('¡Conectado a la sala!', 'success');
+                
+                // Ocultar sección de unirse y todos los modos
+                document.getElementById('joinRemoteSection').style.display = 'none';
+                document.getElementById('gameModes').style.display = 'none';
+                
+                const waitingDiv = document.createElement('div');
+                waitingDiv.className = 'room-info';
+                waitingDiv.innerHTML = `
+                    <h4>✅ Conectado a la sala</h4>
+                    <p>Esperando a que el host inicie el juego...</p>
+                    <span class="connection-status connected">Conectado</span>
+                `;
+                
+                document.querySelector('.lobby').appendChild(waitingDiv);
+            }
+
+            handleJoinRejected(reason) {
+                showNotification(`Conexión rechazada: ${reason}`, 'error');
+            }
+
+            handleGameStateUpdate(state) {
+                // Actualizar estado del juego desde el host
+                this.currentPlayer = state.currentPlayer;
+                this.direction = state.direction;
+                this.currentColor = state.currentColor;
+                this.discardPile = state.discardPile;
+                this.accumulatedDraw = state.accumulatedDraw || 0;
+                
+                // Actualizar manos de jugadores (solo la propia)
+                if (state.myHand) {
+                    const myPlayerId = this.getMyPlayerId();
+                    if (myPlayerId) {
+                        this.playerHands[myPlayerId] = state.myHand;
+                    }
+                }
+
+                // Actualizar contadores de cartas de otros jugadores
+                if (state.playerCardCounts) {
+                    Object.keys(state.playerCardCounts).forEach(playerId => {
+                        if (!this.playerHands[playerId]) {
+                            this.playerHands[playerId] = [];
+                        }
+                        // Solo actualizamos el display, no las cartas reales
+                    });
+                }
+
+                this.updateGameDisplay();
+            }
+
+            handleActionRequest(data) {
+                // El host solicita una acción (elegir color, etc.)
+                if (data.action === 'choose_color') {
+                    document.getElementById('colorSelector').style.display = 'block';
+                }
+            }
+
+            handlePlayerDisconnect(peerId) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (player) {
+                    showNotification(`${player.name} se desconectó`, 'warning');
+                    this.addToLog(`${player.name} se desconectó del juego`);
+                    this.addChatMessage('system', `${player.name} se desconectó 🔌`);
+                    
+                    // Si el juego ya comenzó, podrías manejarlo de alguna forma
+                    // Por ahora, simplemente removemos al jugador
+                    if (!this.gameStarted) {
+                        this.removePlayer(player.id);
+                    }
+                }
+                
+                delete this.connections[peerId];
+            }
+
+            // Enviar estado del juego a todos los jugadores remotos
+            broadcastGameState() {
+                if (!this.isHost) return;
+
+                Object.keys(this.connections).forEach(peerId => {
+                    const conn = this.connections[peerId];
+                    const player = this.players.find(p => p.peerId === peerId);
+                    
+                    if (player) {
+                        const state = {
+                            currentPlayer: this.currentPlayer,
+                            direction: this.direction,
+                            currentColor: this.currentColor,
+                            discardPile: this.discardPile,
+                            deckCount: this.deck.length,
+                            myHand: this.playerHands[player.id] || [],
+                            playerCardCounts: {},
+                            accumulatedDraw: this.accumulatedDraw
+                        };
+
+                        // Enviar contadores de cartas de todos los jugadores
+                        this.players.forEach(p => {
+                            state.playerCardCounts[p.id] = this.playerHands[p.id]?.length || 0;
+                        });
+
+                        conn.send({
+                            type: 'game_state',
+                            state: state
+                        });
+                    }
+                });
+            }
+
+            broadcastChatMessage(type, content) {
+                if (!this.isHost) return;
+
+                Object.keys(this.connections).forEach(peerId => {
+                    const conn = this.connections[peerId];
+                    conn.send({
+                        type: 'chat_message',
+                        messageType: type,
+                        content: content
+                    });
+                });
+            }
+
+            broadcastGameLog(message) {
+                if (!this.isHost) return;
+
+                Object.keys(this.connections).forEach(peerId => {
+                    const conn = this.connections[peerId];
+                    conn.send({
+                        type: 'game_log',
+                        message: message
+                    });
+                });
+            }
+
+            // Manejar acciones de jugadores remotos
+            handleRemotePlayCard(peerId, cardIndex) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (!player || this.players[this.currentPlayer].id !== player.id) return;
+
+                this.playCard(cardIndex);
+            }
+
+            handleRemoteDrawCard(peerId) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (!player || this.players[this.currentPlayer].id !== player.id) return;
+
+                this.drawCard();
+            }
+
+            handleRemoteColorSelection(peerId, color) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (!player || this.players[this.currentPlayer].id !== player.id) return;
+
+                this.selectColor(color);
+            }
+
+            handleRemoteChatMessage(peerId, message) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (!player) return;
+
+                this.addChatMessage('remote', `${player.name}: ${message}`);
+                this.broadcastChatMessage('remote', `${player.name}: ${message}`);
+            }
+
+            handleRemoteCallDos(peerId) {
+                const player = this.players.find(p => p.peerId === peerId);
+                if (!player) return;
+
+                this.addToLog(`${player.name} dice: ¡DOS!`);
+                this.addChatMessage('remote', `${player.name} dice: ¡DOS!`);
+                this.broadcastChatMessage('remote', `${player.name} dice: ¡DOS!`);
+            }
+
+            getMyPlayerId() {
+                // Para jugadores remotos, encontrar su ID
+                if (!this.isHost && this.peer) {
+                    const player = this.players.find(p => p.peerId === this.peer.id);
+                    return player ? player.id : null;
+                }
+                return null;
             }
 
             addPlayer(name, isAI = false) {
@@ -671,7 +1201,8 @@
                 const player = {
                     id: playerId,
                     name: name,
-                    isAI: isAI
+                    isAI: isAI,
+                    isRemote: false
                 };
 
                 this.players.push(player);
@@ -683,8 +1214,18 @@
             removePlayer(playerId) {
                 const playerIndex = this.players.findIndex(p => p.id === playerId);
                 if (playerIndex !== -1) {
-                    if (this.players[playerIndex].isAI) {
+                    const player = this.players[playerIndex];
+                    if (player.isAI) {
                         this.aiPlayerCount--;
+                    }
+                    if (player.isRemote && player.peerId) {
+                        // Cerrar conexión si es remoto
+                        const conn = this.connections[player.peerId];
+                        if (conn) {
+                            conn.send({ type: 'kicked' });
+                            conn.close();
+                            delete this.connections[player.peerId];
+                        }
                     }
                     this.players.splice(playerIndex, 1);
                     this.updatePlayersDisplay();
@@ -705,12 +1246,14 @@
                     const playerDiv = document.createElement('div');
                     playerDiv.className = 'player-item';
                     
-                    const aiLabel = player.isAI ? ' 🤖' : ' 👤';
+                    let playerLabel = ' 👤';
+                    if (player.isAI) playerLabel = ' 🤖';
+                    if (player.isRemote) playerLabel = ' 🌐';
                     
                     playerDiv.innerHTML = `
                         <div class="player-status">
                             <span class="status-indicator status-online"></span>
-                            <strong>${player.name}${aiLabel}</strong>
+                            <strong>${player.name}${playerLabel}</strong>
                         </div>
                         <button class="btn" onclick="game.removePlayer('${player.id}')" style="padding: 5px 10px; font-size: 12px;">❌</button>
                     `;
@@ -921,7 +1464,7 @@
                 this.direction = 1;
                 this.playerHands = {};
                 this.chatMessages = [];
-                this.accumulatedDraw = 0; // Cartas acumuladas por +2, +4, etc.
+                this.accumulatedDraw = 0;
 
                 // Repartir cartas
                 this.players.forEach(player => {
@@ -951,6 +1494,13 @@
                 const firstPlayerName = this.players[this.currentPlayer].name;
                 this.addChatMessage('system', `🎯 Es el turno de ${firstPlayerName}`);
                 
+                // Broadcast inicial del estado
+                if (this.isHost) {
+                    this.broadcastGameState();
+                    this.broadcastChatMessage('system', '🎮 ¡El juego ha comenzado!');
+                    this.broadcastChatMessage('system', `🎯 Es el turno de ${firstPlayerName}`);
+                }
+                
                 // Si el primer jugador es IA, que juegue automáticamente
                 if (this.players[this.currentPlayer].isAI) {
                     setTimeout(() => this.aiPlay(), 1500);
@@ -972,12 +1522,16 @@
                 this.discardPile.push(card);
 
                 const currentPlayer = this.players[this.currentPlayer];
-                this.addToLog(`${currentPlayer.name} jugó: ${this.getCardDisplay(card)}`);
-                this.addChatMessage(currentPlayer.isAI ? 'ai' : 'player', `${currentPlayer.name} jugó una carta ${this.getCardDisplay(card)}`);
+                this.addToLog(`${currentPlayer.name} jug��: ${this.getCardDisplay(card)}`);
+                this.addChatMessage(currentPlayer.isAI ? 'ai' : (currentPlayer.isRemote ? 'remote' : 'player'), `${currentPlayer.name} jugó una carta ${this.getCardDisplay(card)}`);
+
+                if (this.isHost) {
+                    this.broadcastGameLog(`${currentPlayer.name} jugó: ${this.getCardDisplay(card)}`);
+                    this.broadcastChatMessage(currentPlayer.isAI ? 'ai' : (currentPlayer.isRemote ? 'remote' : 'player'), `${currentPlayer.name} jugó una carta ${this.getCardDisplay(card)}`);
+                }
 
                 // Procesar efectos de la carta
                 if (card.type === 'wild') {
-                    // Cartas comodín con efectos especiales
                     if (card.value === 'DOS') {
                         this.accumulatedDraw += 2;
                         this.addToLog(`+2 acumulado (Total: ${this.accumulatedDraw})`);
@@ -995,10 +1549,15 @@
                         this.addToLog(`+15 acumulado (Total: ${this.accumulatedDraw})`);
                     }
                     
-                    // Si es IA, elige color automáticamente, si no, muestra selector
                     if (currentPlayer.isAI) {
                         const color = this.aiChooseColor();
                         this.selectColor(color);
+                    } else if (currentPlayer.isRemote && this.isHost) {
+                        // Solicitar al jugador remoto que elija color
+                        const conn = this.connections[currentPlayer.peerId];
+                        if (conn) {
+                            conn.send({ type: 'request_action', action: 'choose_color' });
+                        }
                     } else {
                         document.getElementById('colorSelector').style.display = 'block';
                     }
@@ -1012,14 +1571,12 @@
                         this.addChatMessage('system', `${this.players[skippedPlayerIndex].name} pierde su turno por carta Prohibido`);
                         this.skipNextPlayer();
                     } else if (card.value === 'reverse') {
-                        // En juego de 2 jugadores, reverse actúa como repetir turno (skip del otro)
                         if (this.players.length === 2) {
                             const skippedPlayerIndex = this.getNextPlayer();
                             this.addToLog(`${this.players[skippedPlayerIndex].name} pierde su turno`);
                             this.addChatMessage('system', `${this.players[skippedPlayerIndex].name} pierde su turno por carta Reversa`);
                             this.skipNextPlayer();
                         } else {
-                            // Con más de 2 jugadores, SÍ cambia la dirección
                             this.direction *= -1;
                             this.addToLog('Dirección del juego invertida');
                             this.addChatMessage('system', '🔄 La dirección del juego ha cambiado');
@@ -1053,8 +1610,15 @@
                     this.addToLog(`¡${currentPlayer.name} ganó!`);
                     this.addChatMessage('system', `🎉 ¡${currentPlayer.name} ganó el juego!`);
                     showNotification(`¡${currentPlayer.name} ganó!`, 'success');
+                    
+                    if (this.isHost) {
+                        this.broadcastGameLog(`¡${currentPlayer.name} ganó!`);
+                        this.broadcastChatMessage('system', `🎉 ¡${currentPlayer.name} ganó el juego!`);
+                    }
+                    
                     setTimeout(() => {
-                        if (confirm(`¡${currentPlayer.name} ganó el juego! ¿Quieres jugar otra partida?`)) {
+                        const playAgain = confirm(`¡${currentPlayer.name} ganó el juego! ��Quieres jugar otra partida?`);
+                        if (playAgain) {
                             this.startNewGame();
                         } else {
                             this.returnToLobby();
@@ -1070,6 +1634,11 @@
                 this.currentColor = color;
                 document.getElementById('colorSelector').style.display = 'none';
                 this.addToLog(`Color cambiado a ${color}`);
+                
+                if (this.isHost) {
+                    this.broadcastGameLog(`Color cambiado a ${color}`);
+                }
+                
                 this.nextTurn();
             }
 
@@ -1087,9 +1656,13 @@
                 
                 const currentPlayer = this.players[this.currentPlayer];
                 this.addToLog(`${currentPlayer.name} robó una carta`);
-                this.addChatMessage(currentPlayer.isAI ? 'ai' : 'player', `${currentPlayer.name} robó una carta`);
+                this.addChatMessage(currentPlayer.isAI ? 'ai' : (currentPlayer.isRemote ? 'remote' : 'player'), `${currentPlayer.name} robó una carta`);
 
-                // Después de robar, el turno pasa al siguiente jugador (no se puede jugar la carta robada)
+                if (this.isHost) {
+                    this.broadcastGameLog(`${currentPlayer.name} robó una carta`);
+                    this.broadcastChatMessage(currentPlayer.isAI ? 'ai' : (currentPlayer.isRemote ? 'remote' : 'player'), `${currentPlayer.name} robó una carta`);
+                }
+
                 this.updateGameDisplay();
                 this.nextTurn();
             }
@@ -1126,33 +1699,49 @@
             nextTurn() {
                 this.currentPlayer = this.getNextPlayer();
                 
-                // Si hay cartas acumuladas para robar, el siguiente jugador debe robarlas
                 if (this.accumulatedDraw > 0) {
                     const currentPlayerId = this.players[this.currentPlayer].id;
                     const currentHand = this.playerHands[currentPlayerId];
                     
-                    // Verificar si el jugador tiene una carta + para defenderse
                     const hasDefenseCard = currentHand.some(card => 
                         card.value === '+2' || card.value === '+4' || card.value === '+6' || 
                         card.value === '+10' || card.value === '+15' || card.value === 'DOS'
                     );
                     
-                    // Si no tiene defensa o es IA sin defensa jugable
                     if (!hasDefenseCard || (this.players[this.currentPlayer].isAI && !this.hasPlayableDefenseCard())) {
                         this.drawCardsForPlayer(currentPlayerId, this.accumulatedDraw);
                         this.addToLog(`${this.players[this.currentPlayer].name} roba ${this.accumulatedDraw} cartas acumuladas`);
                         this.addChatMessage('system', `${this.players[this.currentPlayer].name} robó ${this.accumulatedDraw} cartas acumuladas 💥`);
+                        
+                        if (this.isHost) {
+                            this.broadcastGameLog(`${this.players[this.currentPlayer].name} roba ${this.accumulatedDraw} cartas acumuladas`);
+                            this.broadcastChatMessage('system', `${this.players[this.currentPlayer].name} robó ${this.accumulatedDraw} cartas acumuladas 💥`);
+                        }
+                        
                         this.accumulatedDraw = 0;
                         
                         this.updateGameDisplay();
-                        // Pasar al siguiente turno después de robar
+                        
+                        if (this.isHost) {
+                            this.broadcastGameState();
+                        }
+                        
                         setTimeout(() => {
                             this.currentPlayer = this.getNextPlayer();
                             this.updateGameDisplay();
                             
+                            if (this.isHost) {
+                                this.broadcastGameState();
+                            }
+                            
                             const nextPlayerName = this.players[this.currentPlayer].name;
                             this.addChatMessage('system', `🎯 Es el turno de ${nextPlayerName}`);
                             this.addToLog(`Turno de ${nextPlayerName}`);
+                            
+                            if (this.isHost) {
+                                this.broadcastChatMessage('system', `🎯 Es el turno de ${nextPlayerName}`);
+                                this.broadcastGameLog(`Turno de ${nextPlayerName}`);
+                            }
                             
                             if (this.players[this.currentPlayer].isAI) {
                                 setTimeout(() => this.aiPlay(), 1500);
@@ -1164,11 +1753,19 @@
                 
                 this.updateGameDisplay();
                 
+                if (this.isHost) {
+                    this.broadcastGameState();
+                }
+                
                 const currentPlayerName = this.players[this.currentPlayer].name;
                 this.addChatMessage('system', `🎯 Es el turno de ${currentPlayerName}`);
                 this.addToLog(`Turno de ${currentPlayerName}`);
                 
-                // Si el siguiente jugador es IA, que juegue automáticamente
+                if (this.isHost) {
+                    this.broadcastChatMessage('system', `🎯 Es el turno de ${currentPlayerName}`);
+                    this.broadcastGameLog(`Turno de ${currentPlayerName}`);
+                }
+                
                 if (this.players[this.currentPlayer].isAI) {
                     setTimeout(() => this.aiPlay(), 1500);
                 }
@@ -1188,12 +1785,10 @@
                 );
             }
 
-            // IA: Lógica de juego automatizada
             aiPlay() {
                 const aiPlayer = this.players[this.currentPlayer];
                 if (!aiPlayer.isAI) return;
 
-                // Mostrar indicador de pensamiento
                 document.getElementById('aiThinking').style.display = 'block';
 
                 setTimeout(() => {
@@ -1202,12 +1797,10 @@
                     const currentPlayerId = aiPlayer.id;
                     const hand = this.playerHands[currentPlayerId];
 
-                    // Buscar cartas jugables
                     const playableCards = hand.map((card, index) => ({ card, index }))
                                               .filter(item => this.canPlayCard(item.card));
 
                     if (playableCards.length > 0) {
-                        // Estrategia simple: priorizar cartas de acción, luego números altos
                         playableCards.sort((a, b) => {
                             if (a.card.type === 'wild') return -1;
                             if (b.card.type === 'wild') return 1;
@@ -1219,17 +1812,15 @@
                         const selectedCard = playableCards[0];
                         this.playCard(selectedCard.index);
                     } else {
-                        // No tiene cartas jugables, robar
                         this.drawCard();
                     }
-                }, 1000 + Math.random() * 1000); // Tiempo de pensamiento aleatorio
+                }, 1000 + Math.random() * 1000);
             }
 
             aiChooseColor() {
                 const currentPlayerId = this.players[this.currentPlayer].id;
                 const hand = this.playerHands[currentPlayerId];
                 
-                // Contar colores en la mano
                 const colorCounts = { red: 0, blue: 0, green: 0, yellow: 0 };
                 hand.forEach(card => {
                     if (card.color !== 'wild') {
@@ -1237,7 +1828,6 @@
                     }
                 });
 
-                // Elegir el color más frecuente
                 let maxColor = 'red';
                 let maxCount = 0;
                 Object.keys(colorCounts).forEach(color => {
@@ -1251,7 +1841,6 @@
             }
 
             updateGameDisplay() {
-                // Actualizar lista de jugadores
                 const playersList = document.getElementById('playersList');
                 if (playersList) {
                     playersList.innerHTML = '';
@@ -1260,13 +1849,16 @@
                         playerDiv.className = 'player';
                         if (index === this.currentPlayer) playerDiv.classList.add('current');
                         if (player.isAI) playerDiv.classList.add('ai');
+                        if (player.isRemote) playerDiv.classList.add('remote');
+                        
                         playerDiv.textContent = `${player.name} (${this.playerHands[player.id]?.length || 0})`;
                         if (player.isAI) playerDiv.textContent += ' 🤖';
+                        if (player.isRemote) playerDiv.textContent += ' 🌐';
+                        
                         playersList.appendChild(playerDiv);
                     });
                 }
 
-                // Actualizar otros jugadores
                 const otherPlayers = document.getElementById('otherPlayers');
                 if (otherPlayers) {
                     otherPlayers.innerHTML = '';
@@ -1274,9 +1866,9 @@
                         if (index !== this.currentPlayer) {
                             const playerDiv = document.createElement('div');
                             playerDiv.className = 'other-player';
-                            const aiEmoji = player.isAI ? ' 🤖' : '';
+                            let emoji = player.isAI ? ' 🤖' : (player.isRemote ? ' 🌐' : '');
                             playerDiv.innerHTML = `
-                                <div>${player.name}${aiEmoji}</div>
+                                <div>${player.name}${emoji}</div>
                                 <div class="card-count">${this.playerHands[player.id]?.length || 0}</div>
                             `;
                             otherPlayers.appendChild(playerDiv);
@@ -1284,7 +1876,6 @@
                     });
                 }
 
-                // Actualizar carta superior
                 if (this.discardPile.length > 0) {
                     const topCard = this.discardPile[this.discardPile.length - 1];
                     const topCardElement = document.getElementById('topCard');
@@ -1294,10 +1885,8 @@
                     }
                 }
 
-                // Actualizar mano del jugador actual
                 this.updatePlayerHand();
 
-                // Actualizar contadores
                 const currentPlayerId = this.players[this.currentPlayer].id;
                 const deckCount = document.getElementById('deckCount');
                 const handCount = document.getElementById('handCount');
@@ -1316,15 +1905,13 @@
                     gameModeDisplay.textContent = modeText;
                 }
                 
-                // Actualizar dirección
                 const direction = document.getElementById('direction');
                 if (direction) direction.textContent = this.direction === 1 ? '→' : '←';
 
-                // Mostrar botón DOS si el jugador actual tiene 2 cartas y no es IA
                 const myCards = this.playerHands[currentPlayerId]?.length || 0;
                 const dosButton = document.getElementById('dosButton');
                 if (dosButton) {
-                    dosButton.style.display = (myCards === 2 && !this.players[this.currentPlayer].isAI) ? 'block' : 'none';
+                    dosButton.style.display = (myCards === 2 && !this.players[this.currentPlayer].isAI && !this.players[this.currentPlayer].isRemote) ? 'block' : 'none';
                 }
             }
 
@@ -1337,7 +1924,6 @@
                 const currentPlayerId = this.players[this.currentPlayer].id;
                 const currentHand = this.playerHands[currentPlayerId] || [];
                 
-                // Si es IA, ocultar las cartas
                 if (this.players[this.currentPlayer].isAI) {
                     const messageDiv = document.createElement('div');
                     messageDiv.style.textAlign = 'center';
@@ -1348,11 +1934,31 @@
                     return;
                 }
                 
+                if (this.players[this.currentPlayer].isRemote && this.isHost) {
+                    const messageDiv = document.createElement('div');
+                    messageDiv.style.textAlign = 'center';
+                    messageDiv.style.padding = '20px';
+                    messageDiv.style.opacity = '0.7';
+                    messageDiv.innerHTML = '🌐 Turno de jugador remoto...';
+                    handContainer.appendChild(messageDiv);
+                    return;
+                }
+                
                 currentHand.forEach((card, index) => {
                     const cardElement = document.createElement('div');
                     cardElement.className = `card ${card.color}`;
                     cardElement.textContent = this.getCardDisplay(card);
-                    cardElement.onclick = () => this.playCard(index);
+                    cardElement.onclick = () => {
+                        if (this.isHost || !this.players[this.currentPlayer].isRemote) {
+                            this.playCard(index);
+                        } else {
+                            // Jugador remoto envía acción al host
+                            const conn = this.connections['host'];
+                            if (conn) {
+                                conn.send({ type: 'play_card', cardIndex: index });
+                            }
+                        }
+                    };
                     
                     if (!this.canPlayCard(card)) {
                         cardElement.style.opacity = '0.5';
@@ -1368,8 +1974,9 @@
                     case 'skip': return '🚫';
                     case 'reverse': return '🔄';
                     case 'DOS': return 'DOS';
-                    case '#': return '#';
+                    case '#': return '#️⃣';
                     case 'wild': return '🌈';
+                    case '+1': return '+1';
                     case '+2': return '+2';
                     case '+4': return '+4';
                     case '+6': return '+6';
@@ -1387,9 +1994,15 @@
             callDos() {
                 const currentPlayer = this.players[this.currentPlayer];
                 const myCards = this.playerHands[currentPlayer.id]?.length || 0;
-                if (myCards === 2 && !currentPlayer.isAI) {
+                if (myCards === 2 && !currentPlayer.isAI && !currentPlayer.isRemote) {
                     this.addToLog('¡Dijiste DOS!');
                     this.addChatMessage('player', `${currentPlayer.name} dice: ¡DOS!`);
+                    
+                    if (this.isHost) {
+                        this.broadcastGameLog('¡Dijiste DOS!');
+                        this.broadcastChatMessage('player', `${currentPlayer.name} dice: ¡DOS!`);
+                    }
+                    
                     document.getElementById('dosButton').style.display = 'none';
                 }
             }
@@ -1438,54 +2051,61 @@
                 document.getElementById('gameArea').style.display = 'none';
                 document.getElementById('lobby').style.display = 'block';
                 this.gameStarted = false;
+                
+                // Cerrar conexiones PeerJS
+                if (this.peer) {
+                    this.peer.destroy();
+                    this.peer = null;
+                }
+                this.connections = {};
+                this.pendingPlayers = {};
+                this.roomCode = null;
+                this.isHost = false;
             }
         }
 
-        // Instancia global del juego
         const game = new LocalGame();
         let selectedGameMode = '';
 
-        // Configuraciones de modalidades
         const gameModes = {
             'uno-classic': {
-                title: '🎯 UNO Clásico',
-                description: 'El UNO original con reglas tradicionales: 76 cartas numéricas (0-9), 24 cartas de acción (+2, Prohibido, Reversa) y 8 comodines (Cambio color y +4).',
-                deckSize: 108,
+                title: '������ UNO Clásico',
+                description: 'El UNO original con reglas tradicionales: 100 cartas numéricas (0-9), 56 cartas de acción (+2, Prohibido, Reversa) y 8 comodines (Cambio color y +4).',
+                deckSize: 172,
                 specialCards: ['skip', 'reverse', '+2', '+4', 'wild']
             },
             'uno-express': {
                 title: '🚀 UNO Express',
-                description: 'UNO acelerado con más cartas de acción: 80 números, múltiples +2, +4, +6 multicolor, prohibidos y reversas para partidas más dinámicas.',
-                deckSize: 168,
-                specialCards: ['skip', 'reverse', '+2', '+4', '+6', 'wild']
+                description: 'UNO acelerado con más cartas de acción: 45 números, múltiples +1, +2 multicolor, prohibidos y reversas para partidas más dinámicas.',
+                deckSize: 85,
+                specialCards: ['skip', 'reverse', '+1', '+2', 'wild']
             },
             'dos-express': {
                 title: '✌️ DOS Express',
                 description: 'Modalidad DOS donde puedes jugar dos cartas del mismo número. Incluye comodines DOS especiales y comodines # que igualan las cartas del oponente.',
-                deckSize: 172,
+                deckSize: 80,
                 specialCards: ['skip', 'reverse', 'DOS', 'wild', '#']
             },
             'uno-flip': {
                 title: '🔄 UNO Flip',
                 description: 'Cartas de doble cara que cambian entre lado claro y oscuro. Las cartas Flip voltean todo el mazo revelando efectos más intensos.',
-                deckSize: 112,
+                deckSize: 132,
                 specialCards: ['flip', 'skip_all', '+5', 'wild']
             },
             'uno-attack': {
                 title: '💥 UNO Attack',
                 description: 'UNO con cartas Ataque que activan efectos aleatorios. Simula el botón electrónico con efectos sorpresa que pueden cambiar el juego.',
                 deckSize: 108,
-                specialCards: ['attack', 'skip', 'reverse', 'wild']
+                specialCards: ['attack', 'skip', 'reverse', 'wild', '+6']
             },
             'uno-no-merci': {
                 title: '🚫 UNO No Merci',
                 description: 'La versión más extrema con cartas devastadoras: +4, +6, +10 y +15. Sin piedad para los oponentes en esta modalidad brutal.',
-                deckSize: 200,
+                deckSize: 230,
                 specialCards: ['skip', 'reverse', '+4', '+6', '+10', '+15', 'wild']
             }
         };
 
-        // Funciones de interfaz
         function selectGameMode(mode) {
             if (!gameModes[mode]) return;
             
@@ -1493,14 +2113,15 @@
             game.gameMode = mode;
             const modeConfig = gameModes[mode];
             
-            // Ocultar selector de modos
             document.getElementById('gameModes').style.display = 'none';
             
-            // Mostrar información del modo seleccionado
             const selectedModeDiv = document.getElementById('selectedMode');
             document.getElementById('selectedModeTitle').textContent = modeConfig.title;
             document.getElementById('selectedModeDescription').textContent = modeConfig.description;
             selectedModeDiv.style.display = 'block';
+            
+            // Crear sala automáticamente al seleccionar modo
+            game.createRoom();
             
             showNotification(`Modalidad ${modeConfig.title} seleccionada`, 'success');
         }
@@ -1509,8 +2130,22 @@
             selectedGameMode = '';
             game.players = [];
             game.aiPlayerCount = 0;
+            
+            // Limpiar conexiones PeerJS
+            if (game.peer) {
+                game.peer.destroy();
+                game.peer = null;
+            }
+            game.connections = {};
+            game.pendingPlayers = {};
+            game.roomCode = null;
+            game.isHost = false;
+            
             document.getElementById('gameModes').style.display = 'block';
             document.getElementById('selectedMode').style.display = 'none';
+            document.getElementById('roomInfo').style.display = 'none';
+            document.getElementById('joinRemoteSection').style.display = 'block';
+            
             game.updatePlayersDisplay();
         }
 
@@ -1538,6 +2173,27 @@
             }
         }
 
+        function createRoom() {
+            game.createRoom();
+        }
+
+        function joinRemoteRoom() {
+            const roomCode = document.getElementById('remoteRoomCode').value.trim().toUpperCase();
+            const playerName = document.getElementById('remotePlayerName').value.trim();
+            
+            if (!roomCode) {
+                showNotification('Ingresa el código de la sala', 'error');
+                return;
+            }
+            
+            if (!playerName) {
+                showNotification('Ingresa tu nombre', 'error');
+                return;
+            }
+            
+            game.joinRemoteRoom(roomCode, playerName);
+        }
+
         function startGame() {
             if (game.players.length < 2) {
                 showNotification('Se necesitan al menos 2 jugadores', 'error');
@@ -1548,18 +2204,55 @@
         }
 
         function drawCard() {
-            if (game.players[game.currentPlayer].isAI) {
+            const currentPlayer = game.players[game.currentPlayer];
+            
+            if (currentPlayer.isAI) {
                 showNotification('Es el turno de la IA', 'info');
                 return;
             }
+            
+            if (currentPlayer.isRemote && game.isHost) {
+                showNotification('Es el turno de un jugador remoto', 'info');
+                return;
+            }
+            
+            if (currentPlayer.isRemote && !game.isHost) {
+                // Jugador remoto envía acción al host
+                const conn = game.connections['host'];
+                if (conn) {
+                    conn.send({ type: 'draw_card' });
+                }
+                return;
+            }
+            
             game.drawCard();
         }
 
         function selectColor(color) {
+            const currentPlayer = game.players[game.currentPlayer];
+            
+            if (currentPlayer.isRemote && !game.isHost) {
+                // Jugador remoto envía selección al host
+                const conn = game.connections['host'];
+                if (conn) {
+                    conn.send({ type: 'select_color', color: color });
+                }
+            }
+            
             game.selectColor(color);
         }
 
         function callDos() {
+            const currentPlayer = game.players[game.currentPlayer];
+            
+            if (currentPlayer.isRemote && !game.isHost) {
+                // Jugador remoto envía llamada al host
+                const conn = game.connections['host'];
+                if (conn) {
+                    conn.send({ type: 'call_dos' });
+                }
+            }
+            
             game.callDos();
         }
 
@@ -1569,7 +2262,21 @@
             
             if (message) {
                 const currentPlayer = game.players[game.currentPlayer];
-                game.addChatMessage('player', `${currentPlayer.name}: ${message}`);
+                
+                if (currentPlayer.isRemote && !game.isHost) {
+                    // Jugador remoto envía mensaje al host
+                    const conn = game.connections['host'];
+                    if (conn) {
+                        conn.send({ type: 'chat_message', message: message });
+                    }
+                } else {
+                    game.addChatMessage('player', `${currentPlayer.name}: ${message}`);
+                    
+                    if (game.isHost) {
+                        game.broadcastChatMessage('player', `${currentPlayer.name}: ${message}`);
+                    }
+                }
+                
                 input.value = '';
             }
         }
@@ -1609,22 +2316,31 @@
             }, 4000);
         }
 
-        // Event listeners
         document.addEventListener('DOMContentLoaded', function() {
-            // Enter para enviar mensajes
             document.getElementById('gameChatInput').addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') {
                     sendGameMessage();
                 }
             });
             
-            // Enter para añadir jugador
             document.getElementById('playerName').addEventListener('keypress', function(e) {
                 if (e.key === 'Enter' && this.value.trim()) {
                     addPlayer();
                 }
             });
+
+            document.getElementById('remotePlayerName').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    joinRemoteRoom();
+                }
+            });
+
+            document.getElementById('remoteRoomCode').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    joinRemoteRoom();
+                }
+            });
         });
     </script>
- <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9acfc879650c0bf3',t:'MTc2NTU2OTM2Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c84336f10b3f9df',t:'MTc3MDE0NTUzOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
