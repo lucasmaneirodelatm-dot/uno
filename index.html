@@ -1,0 +1,1871 @@
+
+<!DOCTYPE html>
+<html lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UNO Multijugador Local y en Línea</title>
+  <style>
+        body {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 20px;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .lobby {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            margin-bottom: 20px;
+        }
+
+        .game-area {
+            display: none;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 15px;
+        }
+
+        .players-list {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .player {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .player.current {
+            background: #ffd700;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .player.ai {
+            background: rgba(52, 152, 219, 0.5);
+            border: 2px solid #3498db;
+        }
+
+        .player.ai.current {
+            background: #3498db;
+            color: white;
+        }
+
+        .player.remote {
+            background: rgba(46, 204, 113, 0.5);
+            border: 2px solid #2ecc71;
+        }
+
+        .player.remote.current {
+            background: #2ecc71;
+            color: white;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: 1fr 300px 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .deck-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .card {
+            width: 80px;
+            height: 120px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            border: 3px solid #333;
+            position: relative;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card.red { background: #e74c3c; color: white; }
+        .card.blue { background: #3498db; color: white; }
+        .card.green { background: #27ae60; color: white; }
+        .card.yellow { background: #f1c40f; color: #333; }
+        .card.wild { background: linear-gradient(45deg, #e74c3c, #3498db, #27ae60, #f1c40f); color: white; }
+
+        .deck {
+            background: #2c3e50;
+            color: white;
+            border: 3px solid #34495e;
+        }
+
+        .discard-pile {
+            position: relative;
+        }
+
+        .player-hand {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        .hand-cards {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .hand-cards .card {
+            width: 60px;
+            height: 90px;
+            font-size: 14px;
+        }
+
+        .other-players {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+
+        .other-player {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 120px;
+        }
+
+        .card-count {
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px auto;
+            font-weight: bold;
+        }
+
+        .input-group {
+            margin: 15px 0;
+        }
+
+        .input-group input {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            margin: 0 10px;
+            min-width: 200px;
+        }
+
+        .btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            background: #c0392b;
+        }
+
+        .btn.secondary {
+            background: #3498db;
+        }
+
+        .btn.secondary:hover {
+            background: #2980b9;
+        }
+
+        .btn.success {
+            background: #2ecc71;
+        }
+
+        .btn.success:hover {
+            background: #27ae60;
+        }
+
+        .btn:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+        }
+
+        .game-log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            height: 200px;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+
+        .color-selector {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .color-options {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .color-option {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid #333;
+            transition: transform 0.2s;
+        }
+
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+
+        .uno-button {
+            background: #f39c12;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+        }
+
+        .uno-button:hover {
+            transform: scale(1.1);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            z-index: 10000;
+            max-width: 300px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .waiting-players {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .player-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .player-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-online { background: #27ae60; }
+        .status-pending { background: #f39c12; }
+
+        .chat-area {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .chat-messages {
+            height: 150px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 15px;
+            font-size: 14px;
+        }
+
+        .chat-input button {
+            padding: 8px 15px;
+            background: #27ae60;
+            border: none;
+            border-radius: 15px;
+            color: white;
+            cursor: pointer;
+        }
+
+        .message {
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        .message.system {
+            color: #f39c12;
+            font-style: italic;
+        }
+
+        .message.player {
+            color: #3498db;
+        }
+
+        .message.ai {
+            color: #9b59b6;
+            font-style: italic;
+        }
+
+        .message.remote {
+            color: #2ecc71;
+        }
+
+        .game-modes {
+            margin: 30px 0;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .game-mode {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            backdrop-filter: blur(5px);
+        }
+
+        .game-mode:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .mode-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .game-mode h4 {
+            margin: 10px 0;
+            color: #fff;
+            font-size: 20px;
+        }
+
+        .game-mode p {
+            margin: 10px 0;
+            opacity: 0.9;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .mode-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .mode-details small {
+            opacity: 0.7;
+            font-size: 12px;
+        }
+
+        .selected-mode {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .mode-actions {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .game-mode.selected {
+            background: rgba(46, 204, 113, 0.2);
+            border-color: #2ecc71;
+        }
+
+        .local-info {
+            background: rgba(46, 204, 113, 0.2);
+            border: 1px solid #2ecc71;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+
+        .ai-thinking {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(52, 152, 219, 0.95);
+            padding: 30px 50px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 1000;
+            text-align: center;
+        }
+
+        .ai-thinking h3 {
+            margin: 0 0 15px 0;
+            font-size: 24px;
+        }
+
+        .ai-thinking .spinner {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Estilos para conexión remota */
+        .room-info {
+            background: rgba(46, 204, 113, 0.2);
+            border: 2px solid #2ecc71;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .room-code {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            margin: 15px 0;
+            font-family: monospace;
+        }
+
+        .pending-players {
+            background: rgba(241, 196, 15, 0.2);
+            border: 2px solid #f39c12;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .pending-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            border-left: 4px solid #f39c12;
+        }
+
+        .join-room-section {
+            background: rgba(52, 152, 219, 0.2);
+            border: 2px solid #3498db;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+
+        .connection-status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .connection-status.connecting {
+            background: #f39c12;
+        }
+
+        .connection-status.connected {
+            background: #2ecc71;
+        }
+
+        .connection-status.error {
+            background: #e74c3c;
+        }
+
+        @media (max-width: 768px) {
+            .game-board {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            
+            .players-list {
+                justify-content: center;
+            }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ <style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width: 640px){.container{max-width:640px}}@media (min-width: 768px){.container{max-width:768px}}@media (min-width: 1024px){.container{max-width:1024px}}@media (min-width: 1280px){.container{max-width:1280px}}@media (min-width: 1536px){.container{max-width:1536px}}</style></head>
+ <body>
+  <div class="container"><!-- Lobby -->
+   <div class="lobby" id="lobby">
+    <h1>🎮 Juegos de Cartas Multijugador</h1>
+    <p>Juega localmente en el mismo dispositivo o en línea con jugadores remotos</p>
+    <div class="local-info">
+     🎯 <strong>Modos de juego:</strong> Juega localmente (todos en el mismo dispositivo), con jugadores IA, o invita jugadores remotos en línea para una experiencia multijugador completa.
+    </div><!-- Sección para unirse a una sala remota -->
+    <div class="join-room-section" id="joinRemoteSection" style="display: block;">
+     <h3>🔗 ¿Te invitaron a una sala?</h3>
+     <p style="font-size: 15px; opacity: 0.9; margin: 15px 0;">Si un amigo creó una sala y te compartió un código, ingrésalo aquí para unirte a su partida en línea.</p>
+     <div class="input-group"><input type="text" id="remoteRoomCode" placeholder="Código de 6 caracteres" maxlength="6" style="text-transform: uppercase;"> <input type="text" id="remotePlayerName" placeholder="Tu nombre" maxlength="15"> <button class="btn success" onclick="joinRemoteRoom()">🌐 Conectar a Sala</button>
+     </div>
+     <div style="background: rgba(52, 152, 219, 0.2); border-left: 4px solid #3498db; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; font-size: 14px;"><strong>💡 ¿Cómo funciona?</strong><br>
+       • El host (quien crea la sala) selecciona un modo de juego abajo<br>
+       • Automáticamente se genera un código de 6 caracteres (ej: ABC123)<br>
+       • El host comparte ese código contigo por WhatsApp, Discord, etc.<br>
+       • Tú ingresas el código aquí y tu nombre para conectarte<br>
+       • El host debe aprobar tu solicitud para que entres a la sala
+     </div>
+    </div>
+    <div style="text-align: center; margin: 30px 0; opacity: 0.6;">
+     <div style="height: 1px; background: rgba(255,255,255,0.3); margin: 20px 0;"></div>
+     <p style="font-size: 14px;">O crea tu propia sala seleccionando un modo de juego ⬇️</p>
+    </div><!-- Selector de modalidad -->
+    <div class="game-modes" id="gameModes">
+     <h3>🎯 Selecciona una modalidad:</h3>
+     <div class="mode-grid">
+      <div class="game-mode" onclick="selectGameMode(&#39;uno-classic&#39;)">
+       <div class="mode-icon">
+        🎯
+       </div>
+       <h4>UNO Clásico</h4>
+       <p>Reglas clásicas: 76 cartas numéricas, 24 cartas de acción (+2, Prohibido y Reversa) y 8 comodines. Sin acumulación de penalizaciones.</p>
+       <div class="mode-details"><small>• 108 cartas • Reglas clásicas • Tradicional</small>
+       </div>
+      </div>
+      <div class="game-mode" onclick="selectGameMode(&#39;uno-express&#39;)">
+       <div class="mode-icon">
+        🚀
+       </div>
+       <h4>UNO Express</h4>
+       <p>UNO acelerado de 80 cartas: números, +1, prohibidos, reversas, +2 y +4 multicolor.</p>
+       <div class="mode-details"><small>• 80 cartas • +1 • +2/+4 multicolor</small>
+       </div>
+      </div>
+      <div class="game-mode" onclick="selectGameMode(&#39;dos-express&#39;)">
+       <div class="mode-icon">
+        ✌️
+       </div>
+       <h4>DOS Express</h4>
+       <p>Modalidad DOS: combina una carta del mismo número o dos cartas que sumen el número de una de las dos cartas centrales. Los comodines DOS y # ayudan a completar las sumas.</p>
+       <div class="mode-details"><small>• 85 cartas • Dos objetivos centrales • Sumas</small>
+       </div>
+      </div>
+      <div class="game-mode" onclick="selectGameMode(&#39;uno-flip&#39;)">
+       <div class="mode-icon">
+        🔄
+       </div>
+       <h4>UNO Flip</h4>
+       <p>Cada carta tiene lado claro y oscuro. Las cartas Flip cambian simultáneamente la cara activa de todas las cartas y sus efectos.</p>
+       <div class="mode-details"><small>• 116 cartas dobles • Lado claro/oscuro</small>
+       </div>
+      </div>
+      <div class="game-mode" onclick="selectGameMode(&#39;uno-attack&#39;)">
+       <div class="mode-icon">
+        💥
+       </div>
+       <h4>UNO Attack</h4>
+       <p>UNO con lanzador simulado: las cartas Ataque y el botón PULSAR provocan descargas aleatorias de 0, 1, 2, 4 o 6 cartas.</p>
+       <div class="mode-details"><small>• 108 cartas • Lanzador aleatorio</small>
+       </div>
+      </div>
+      <div class="game-mode" onclick="selectGameMode(&#39;uno-no-merci&#39;)">
+       <div class="mode-icon">
+        🚫
+       </div>
+       <h4>UNO No Merci</h4>
+       <p>Variante extrema de 230 cartas, con +4, +6, +10 y +15, además de prohibido y reversa. Las penalizaciones se aplican al siguiente jugador.</p>
+       <div class="mode-details"><small>• 230 cartas • +4/+6/+10/+15</small>
+       </div>
+      </div>
+     </div>
+    </div><!-- Configuración de jugadores -->
+    <div class="selected-mode" id="selectedMode" style="display: none;">
+     <h3 id="selectedModeTitle"></h3>
+     <p id="selectedModeDescription"></p><!-- Información de sala remota (solo para el host) -->
+     <div class="room-info" id="roomInfo" style="display: none;">
+      <h4>🌐 Sala creada - Comparte este código:</h4>
+      <div class="room-code" id="roomCode">
+       Generando...
+      </div>
+      <p style="font-size: 14px; opacity: 0.9;">Los jugadores remotos pueden conectarse usando este código</p><span class="connection-status connected">Sala activa</span>
+     </div><!-- Jugadores pendientes de aprobación -->
+     <div class="pending-players" id="pendingPlayersSection" style="display: none;">
+      <h4>⏳ Jugadores esperando aprobación:</h4>
+      <div id="pendingPlayersContainer"></div>
+     </div>
+     <div class="input-group" id="modePlayerControls"><input type="text" id="playerName" placeholder="Nombre del jugador" maxlength="15"> <button class="btn" onclick="addPlayer()">➕ Local</button> <button class="btn secondary" onclick="addAIPlayer()">🤖 IA</button>
+     </div>
+     <p style="font-size: 13px; opacity: 0.8; margin: 10px 0;"><strong>Local:</strong> Jugador en este dispositivo • <strong>IA:</strong> Jugador automático</p>
+     <div class="waiting-players">
+      <h4>👥 Jugadores añadidos (<span id="playerCount">0</span>/8):</h4>
+      <div id="playersContainer"></div>
+     </div>
+     <div class="mode-actions"><button class="btn" onclick="startGame()" id="startGameBtn" style="display: none;">🎮 Iniciar Juego</button> <button class="btn" onclick="backToModes()" style="background: #7f8c8d;">← Cambiar Modo</button>
+     </div>
+    </div>
+   </div><!-- Área de juego -->
+   <div class="game-area" id="gameArea">
+    <div class="game-header">
+     <div class="players-list" id="playersList"></div>
+     <div><span>Dirección: </span> <span id="direction">→</span>
+     </div>
+    </div>
+    <div class="other-players" id="otherPlayers"></div>
+    <div class="game-board">
+     <div class="game-log" id="gameLog"></div>
+     <div class="deck-area">
+      <div class="card deck" onclick="drawCard()">
+       <div>
+        ROBAR
+       </div>
+      </div>
+      <div class="discard-pile" style="display:flex; gap:12px; align-items:center; justify-content:center;">
+        <div class="card" id="topCard"></div>
+        <div class="card" id="secondTopCard" style="display:none;"></div>
+       </div>
+     </div>
+     <div style="text-align: center;">
+      <h4>Cartas en mazo: <span id="deckCount">0</span></h4>
+      <p id="gameModeDisplay" style="font-size: 14px; opacity: 0.8; margin: 5px 0;"></p>
+     </div>
+    </div>
+    <div class="player-hand">
+     <h3>Cartas de <span id="currentPlayerName"></span> (<span id="handCount">0</span>)</h3>
+     <div class="hand-cards" id="playerHand"></div>
+    </div>
+    <div class="chat-area">
+     <h4>💬 Chat del juego</h4>
+     <div class="chat-messages" id="gameChatMessages"></div>
+     <div class="chat-input"><input type="text" id="gameChatInput" placeholder="Mensaje..." maxlength="100"> <button onclick="sendGameMessage()">Enviar</button>
+     </div>
+    </div>
+   </div><!-- Selector de color -->
+   <div class="color-selector" id="colorSelector">
+    <h3 style="color: #333; text-align: center;">Elige un color</h3>
+    <div class="color-options">
+     <div class="color-option" style="background: #e74c3c;" onclick="selectColor(&#39;red&#39;)"></div>
+     <div class="color-option" style="background: #3498db;" onclick="selectColor(&#39;blue&#39;)"></div>
+     <div class="color-option" style="background: #27ae60;" onclick="selectColor(&#39;green&#39;)"></div>
+     <div class="color-option" style="background: #f1c40f;" onclick="selectColor(&#39;yellow&#39;)"></div>
+    </div>
+   </div><!-- Indicador de IA pensando -->
+   <div class="ai-thinking" id="aiThinking">
+    <h3>🤖 IA está pensando...</h3>
+    <div class="spinner"></div>
+   </div><!-- Botón DOS --> <button class="uno-button" id="dosButton" onclick="callDos()" style="display: none;">¡DOS!</button>
+  </div>
+  <script>
+/* UNO / DOS Multijugador. Transporte online: Cloudflare Workers + Durable Objects. */
+const CLOUDFLARE_WORKER_URL = (window.UNO_CLOUDFLARE_URL || "https://CONFIGURA-TU-WORKER.workers.dev").replace(/\/$/, "");
+
+const COLORS = ["red", "blue", "green", "yellow"];
+const MODE_CONFIG = {
+  "uno-classic": {
+    title: "🎯 UNO Clásico", deckSize: 108, handSize: 7,
+    description: "Reglas clásicas: 76 cartas numéricas, 24 cartas de acción y 8 comodines. Sin acumulación de penalizaciones."
+  },
+  "uno-express": {
+    title: "🚀 UNO Express", deckSize: 80, handSize: 7,
+    description: "80 cartas: números, +1, prohibido, reversa, +2 y +4 multicolor. Partidas rápidas con penalizaciones directas."
+  },
+  "dos-express": {
+    title: "✌️ DOS Express", deckSize: 85, handSize: 7,
+    description: "85 cartas. Combina una carta del mismo número o dos cartas que sumen el número de una de las dos cartas centrales. ¡Di DOS con dos cartas!"
+  },
+  "uno-flip": {
+    title: "🔄 UNO Flip", deckSize: 116, handSize: 7,
+    description: "Cartas de doble cara: lado claro y lado oscuro. Al jugar Flip se transforman todas las cartas y cambian las reglas."
+  },
+  "uno-attack": {
+    title: "💥 UNO Attack", deckSize: 108, handSize: 7,
+    description: "108 cartas y lanzador simulado. Las cartas Ataque y el botón de robar activan una descarga aleatoria de 0, 1, 2, 4 o 6 cartas."
+  },
+  "uno-no-merci": {
+    title: "🚫 UNO No Merci", deckSize: 230, handSize: 7,
+    description: "230 cartas y penalizaciones extremas: +4, +6, +10 y +15, además de prohibido y reversa. Las penalizaciones no se acumulan."
+  }
+};
+
+function makeCard(color, value, type = "number", extra = {}) {
+  return { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, color, value: String(value), type, ...extra };
+}
+
+class LocalGame {
+  constructor() {
+    this.players = [];
+    this.gameStarted = false;
+    this.gameMode = "";
+    this.currentPlayer = 0;
+    this.direction = 1;
+    this.deck = [];
+    this.discardPile = [];
+    this.playerHands = {};
+    this.currentColor = "";
+    this.pendingPenalty = 0;
+    this.pendingAttack = false;
+    this.flipSide = "light";
+    this.dosTargets = [];
+    this.dosSelection = [];
+    this.chatMessages = [];
+    this.aiPlayerCount = 0;
+    this.isHost = false;
+    this.ws = null;
+    this.roomCode = null;
+    this.hostToken = null;
+    this.clientId = null;
+    this.clientPlayerId = null;
+    this.connections = {};
+    this.pendingPlayers = {};
+    this.isOnlineGuest = false;
+    this.roomConnected = false;
+    this.pendingWild = false;
+    this.pendingUnoPlayerId = null;
+    this.gameEnded = false;
+  }
+
+  get apiReady() {
+    return /^https:\/\//.test(CLOUDFLARE_WORKER_URL) && !CLOUDFLARE_WORKER_URL.includes("CONFIGURA-TU-WORKER");
+  }
+
+  async createRoom() {
+    if (!this.apiReady) {
+      showNotification("Para jugar en línea, configura CLOUDFLARE_WORKER_URL en el HTML. El modo local sigue disponible.", "warning");
+      return;
+    }
+    if (this.ws) return;
+    try {
+      const response = await fetch(`${CLOUDFLARE_WORKER_URL}/api/rooms/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: this.gameMode })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      this.roomCode = result.code;
+      this.hostToken = result.hostToken;
+      this.isHost = true;
+      this.openSocket(`${result.wsUrl}?role=host&token=${encodeURIComponent(this.hostToken)}`);
+      document.getElementById("roomInfo").style.display = "block";
+      document.getElementById("roomCode").textContent = this.roomCode;
+      this.addToLog(`Sala Cloudflare creada: ${this.roomCode}`);
+    } catch (error) {
+      console.error("Cloudflare create room:", error);
+      showNotification(`No se pudo crear la sala Cloudflare: ${error.message}`, "error");
+    }
+  }
+
+  openSocket(url) {
+    this.ws = new WebSocket(url);
+    this.ws.addEventListener("open", () => {
+      this.roomConnected = true;
+      showNotification(this.isHost ? "Sala conectada a Cloudflare" : "Conectado; esperando aprobación del anfitrión", "success");
+      const status = document.querySelector("#roomInfo .connection-status");
+      if (status) status.textContent = "Cloudflare conectado";
+    });
+    this.ws.addEventListener("message", event => {
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      this.handleCloudMessage(message);
+    });
+    this.ws.addEventListener("close", () => {
+      this.roomConnected = false;
+      if (this.gameStarted && this.isOnlineGuest) showNotification("Se perdió la conexión con la sala", "warning");
+    });
+    this.ws.addEventListener("error", () => showNotification("Error en la conexión WebSocket de Cloudflare", "error"));
+  }
+
+  async joinRemoteRoom(roomCode, playerName) {
+    if (!this.apiReady) {
+      showNotification("Configura primero CLOUDFLARE_WORKER_URL en el HTML.", "error");
+      return;
+    }
+    if (this.ws) {
+      showNotification("Ya existe una conexión", "warning");
+      return;
+    }
+    try {
+      const cleanCode = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!/^[A-Z0-9]{6}$/.test(cleanCode)) throw new Error("El código debe tener 6 caracteres");
+      this.isHost = false;
+      this.isOnlineGuest = true;
+      this.playerName = playerName;
+      const wsBase = CLOUDFLARE_WORKER_URL.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+      const url = `${wsBase}/ws/${cleanCode}?role=guest&name=${encodeURIComponent(playerName)}`;
+      this.openSocket(url);
+      document.getElementById("joinRemoteSection").style.display = "none";
+      document.getElementById("gameModes").style.display = "none";
+      const panel = document.getElementById("selectedMode");
+      panel.style.display = "block";
+      document.getElementById("selectedModeTitle").textContent = "🌐 Solicitud de acceso enviada";
+      document.getElementById("selectedModeDescription").textContent = "El anfitrión debe aprobar tu entrada. La partida aparecerá aquí cuando la inicie.";
+      document.getElementById("modePlayerControls")?.setAttribute("hidden", "hidden");
+    } catch (error) {
+      showNotification(error.message || "No se pudo conectar", "error");
+      if (this.ws) { this.ws.close(); this.ws = null; }
+    }
+  }
+
+  sendRelay(to, data) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify({ type: "relay", to, data }));
+    return true;
+  }
+
+  handleCloudMessage(message) {
+    if (message.type === "connected") {
+      this.clientId = message.clientId;
+      if (this.isOnlineGuest) this.addToLog("Conectado con la sala; solicitud enviada al anfitrión.");
+      return;
+    }
+    if (message.type === "peer_message" && this.isHost) {
+      this.handleHostPeerMessage(message.from, message.data || {});
+      return;
+    }
+    if (message.type === "message" && !this.isHost) {
+      this.handleGuestMessage(message.data || {});
+      return;
+    }
+    if (message.type === "peer_left" && this.isHost) {
+      const player = this.players.find(p => p.peerId === message.peerId);
+      if (player) {
+        showNotification(`${player.name} se desconectó`, "warning");
+        delete this.connections[message.peerId];
+        if (!this.gameStarted) {
+          this.removePlayer(player.id);
+        } else {
+          // Una desconexión durante la partida no debe bloquear el turno: la IA toma el relevo.
+          player.isRemote = false;
+          player.isAI = true;
+          player.name = `${player.name} (IA)`;
+          delete player.peerId;
+          this.aiPlayerCount++;
+          this.addToLog(`${player.name} continúa como IA`);
+          this.updateGameDisplay();
+          this.broadcastGameState();
+          if (this.players[this.currentPlayer]?.id === player.id && this.pendingWild) {
+            this.selectColor(this.aiChooseColor(player.id));
+          } else {
+            this.runAITurnIfNeeded();
+          }
+        }
+        this.broadcastLobbyState();
+      }
+      delete this.pendingPlayers[message.peerId];
+      this.updatePendingPlayersDisplay();
+      return;
+    }
+    if (message.type === "room_closed") {
+      showNotification("El anfitrión cerró la sala", "warning");
+      this.returnToLobby(false);
+    }
+    if (message.type === "error") showNotification(message.message || "Error de sala", "error");
+  }
+
+  handleHostPeerMessage(peerId, data) {
+    switch (data.type) {
+      case "join_request": {
+        const conn = { peer: peerId, send: payload => this.sendRelay(peerId, payload), close: () => this.sendRelay(peerId, { type: "close" }) };
+        this.handleJoinRequest(conn, data.playerName);
+        break;
+      }
+      case "play_card": this.handleRemotePlayCard(peerId, data.cardIndex); break;
+      case "draw_card": this.handleRemoteDrawCard(peerId); break;
+      case "select_color": this.handleRemoteColorSelection(peerId, data.color); break;
+      case "chat_message": this.handleRemoteChatMessage(peerId, data.message); break;
+      case "call_dos": this.handleRemoteCallDos(peerId); break;
+      case "call_uno": this.handleRemoteCallUno(peerId); break;
+    }
+  }
+
+  handleGuestMessage(data) {
+    switch (data.type) {
+      case "join_accepted": this.handleJoinAccepted(data); break;
+      case "join_rejected":
+        showNotification(`Solicitud rechazada: ${data.reason || "No se ha autorizado la entrada"}`, "error");
+        this.returnToLobby();
+        break;
+      case "lobby_state":
+        this.gameMode = data.gameMode || this.gameMode;
+        this.players = (data.players || []).map(p => ({ ...p, isRemote: p.id !== this.clientPlayerId && !!p.isRemote }));
+        this.updatePlayersDisplay();
+        break;
+      case "game_state": this.handleGameStateUpdate(data.state); break;
+      case "request_action":
+        if (data.action === "choose_color") document.getElementById("colorSelector").style.display = "block";
+        break;
+      case "chat_message": this.addChatMessage(data.messageType || "remote", data.content || ""); break;
+      case "game_log": this.addToLog(data.message || ""); break;
+      case "host_disconnected": showNotification("El anfitrión se ha desconectado", "warning"); break;
+    }
+  }
+
+  handleJoinRequest(conn, playerName) {
+    if (!this.isHost || this.gameStarted) {
+      conn.send({ type: "join_rejected", reason: "La partida ya comenzó" });
+      return;
+    }
+    if (this.players.length + Object.keys(this.pendingPlayers).length >= 8) {
+      conn.send({ type: "join_rejected", reason: "Sala llena (máximo 8 jugadores)" });
+      return;
+    }
+    const safeName = String(playerName || "Jugador").trim().slice(0, 15) || "Jugador";
+    this.pendingPlayers[conn.peer] = { name: safeName, connection: conn };
+    this.updatePendingPlayersDisplay();
+    showNotification(`${safeName} quiere unirse`, "info");
+  }
+
+  approvePlayer(peerId) {
+    const pending = this.pendingPlayers[peerId];
+    if (!pending || this.gameStarted) return;
+    const playerId = `remote_${peerId}`;
+    this.players.push({ id: playerId, name: pending.name, isAI: false, isRemote: true, peerId });
+    this.connections[peerId] = pending.connection;
+    pending.connection.send({ type: "join_accepted", playerId, gameMode: this.gameMode });
+    delete this.pendingPlayers[peerId];
+    this.updatePlayersDisplay();
+    this.updatePendingPlayersDisplay();
+    this.broadcastLobbyState();
+    showNotification(`${pending.name} se unió a la sala`, "success");
+  }
+
+  rejectPlayer(peerId) {
+    const pending = this.pendingPlayers[peerId];
+    if (!pending) return;
+    pending.connection.send({ type: "join_rejected", reason: "Solicitud rechazada por el anfitrión" });
+    delete this.pendingPlayers[peerId];
+    this.updatePendingPlayersDisplay();
+  }
+
+  updatePendingPlayersDisplay() {
+    const section = document.getElementById("pendingPlayersSection");
+    const container = document.getElementById("pendingPlayersContainer");
+    if (!section || !container) return;
+    const ids = Object.keys(this.pendingPlayers);
+    section.style.display = ids.length ? "block" : "none";
+    container.innerHTML = "";
+    ids.forEach(peerId => {
+      const pending = this.pendingPlayers[peerId];
+      const item = document.createElement("div");
+      item.className = "pending-item";
+      const label = document.createElement("strong");
+      label.textContent = `${pending.name} 🌐`;
+      const controls = document.createElement("div");
+      const accept = document.createElement("button");
+      accept.className = "btn success"; accept.textContent = "✓ Aceptar";
+      accept.onclick = () => this.approvePlayer(peerId);
+      const reject = document.createElement("button");
+      reject.className = "btn"; reject.textContent = "✗ Rechazar";
+      reject.onclick = () => this.rejectPlayer(peerId);
+      controls.append(accept, reject); item.append(label, controls); container.appendChild(item);
+    });
+  }
+
+  handleJoinAccepted(data) {
+    this.clientPlayerId = data.playerId;
+    this.gameMode = data.gameMode;
+    const config = MODE_CONFIG[this.gameMode];
+    document.getElementById("selectedModeTitle").textContent = `🌐 ${config ? config.title : "Partida en línea"}`;
+    document.getElementById("selectedModeDescription").textContent = "Has entrado en la sala. Esperando a que el anfitrión inicie la partida…";
+    document.getElementById("selectedMode").style.display = "block";
+    document.getElementById("gameModes").style.display = "none";
+    document.getElementById("joinRemoteSection").style.display = "none";
+    const controls = document.getElementById("modePlayerControls");
+    if (controls) controls.hidden = true;
+    showNotification("El anfitrión ha aceptado tu entrada", "success");
+  }
+
+  broadcastLobbyState() {
+    if (!this.isHost) return;
+    const payload = {
+      type: "lobby_state", gameMode: this.gameMode,
+      players: this.players.map(p => ({ id: p.id, name: p.name, isAI: !!p.isAI, isRemote: !!p.isRemote }))
+    };
+    Object.keys(this.connections).forEach(id => this.sendRelay(id, payload));
+  }
+
+  addPlayer(name, isAI = false) {
+    if (this.players.length >= 8) { showNotification("Máximo 8 jugadores", "error"); return false; }
+    const clean = String(name || "").trim().slice(0, 15);
+    if (!clean) return false;
+    const id = `player_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    this.players.push({ id, name: clean, isAI, isRemote: false });
+    if (isAI) this.aiPlayerCount++;
+    this.updatePlayersDisplay();
+    this.broadcastLobbyState();
+    return true;
+  }
+
+  removePlayer(playerId) {
+    const index = this.players.findIndex(p => p.id === playerId);
+    if (index < 0 || this.gameStarted) return;
+    const player = this.players[index];
+    if (player.isAI) this.aiPlayerCount = Math.max(0, this.aiPlayerCount - 1);
+    if (player.isRemote && player.peerId) {
+      this.sendRelay(player.peerId, { type: "join_rejected", reason: "El anfitrión te ha retirado de la sala" });
+      delete this.connections[player.peerId];
+    }
+    this.players.splice(index, 1);
+    this.updatePlayersDisplay();
+    this.broadcastLobbyState();
+  }
+
+  updatePlayersDisplay() {
+    const container = document.getElementById("playersContainer");
+    const count = document.getElementById("playerCount");
+    const start = document.getElementById("startGameBtn");
+    if (!container) return;
+    container.innerHTML = "";
+    if (count) count.textContent = String(this.players.length);
+    this.players.forEach(player => {
+      const item = document.createElement("div"); item.className = "player-item";
+      const label = document.createElement("strong");
+      label.textContent = `${player.name}${player.isAI ? " 🤖" : player.isRemote ? " 🌐" : " 👤"}`;
+      item.appendChild(label);
+      if (!this.gameStarted && this.isHost) {
+        const remove = document.createElement("button");
+        remove.className = "btn"; remove.textContent = "Quitar";
+        remove.style.padding = "5px 10px";
+        remove.onclick = () => this.removePlayer(player.id);
+        item.appendChild(remove);
+      }
+      container.appendChild(item);
+    });
+    if (start) start.style.display = this.isHost && this.players.length >= 2 ? "block" : "none";
+  }
+
+  createDeck(mode) {
+    const deck = [];
+    const add = (color, value, type = "number", copies = 1) => {
+      for (let i = 0; i < copies; i++) deck.push(makeCard(color, value, type));
+    };
+    if (mode === "uno-classic") {
+      COLORS.forEach(color => {
+        add(color, 0); for (let n = 1; n <= 9; n++) add(color, n, "number", 2);
+        add(color, "+2", "draw", 2); add(color, "skip", "skip", 2); add(color, "reverse", "reverse", 2);
+      });
+      add("wild", "wild", "wild", 4); add("wild", "+4", "wild-draw", 4);
+    } else if (mode === "uno-express") {
+      COLORS.forEach(color => {
+        for (let n = 0; n <= 9; n++) add(color, n);
+        add(color, "+1", "draw", 2); add(color, "skip", "skip"); add(color, "reverse", "reverse");
+      });
+      add("wild", "+2", "wild-draw", 8); add("wild", "+4", "wild-draw", 8); add("wild", "wild", "wild", 8);
+    } else if (mode === "dos-express") {
+      COLORS.forEach(color => { for (let n = 1; n <= 9; n++) add(color, n, "number", 2); });
+      add("wild", "DOS", "dos-wild", 8); add("wild", "#", "dos-wild-number", 5);
+    } else if (mode === "uno-flip") {
+      const dark = { red: "pink", blue: "teal", green: "orange", yellow: "purple" };
+      const pair = (lightFace, darkFace, copies = 1) => {
+        for (let i = 0; i < copies; i++) deck.push({ id: `flip-${Math.random().toString(36).slice(2, 11)}`, light: { ...lightFace }, dark: { ...darkFace }, type: "duplex" });
+      };
+      COLORS.forEach(color => {
+        pair({ color, value: 0, type: "number" }, { color: dark[color], value: 0, type: "number" });
+        for (let n = 1; n <= 9; n++) pair({ color, value: n, type: "number" }, { color: dark[color], value: n, type: "number" }, 2);
+        pair({ color, value: "+1", type: "draw" }, { color: dark[color], value: "+5", type: "draw" }, 2);
+        pair({ color, value: "reverse", type: "reverse" }, { color: dark[color], value: "reverse", type: "reverse" }, 2);
+        pair({ color, value: "skip", type: "skip" }, { color: dark[color], value: "skip_all", type: "skip-all" }, 2);
+        pair({ color, value: "flip", type: "flip" }, { color: dark[color], value: "flip", type: "flip" }, 2);
+      });
+      for (let i = 0; i < 4; i++) {
+        pair({ color: "wild", value: "wild", type: "wild" }, { color: "wild", value: "wild", type: "wild" });
+        pair({ color: "wild", value: "+2", type: "wild-draw" }, { color: "wild", value: "draw_color", type: "wild-draw" });
+      }
+    } else if (mode === "uno-attack") {
+      COLORS.forEach(color => {
+        add(color, 0); for (let n = 1; n <= 9; n++) add(color, n, "number", 2);
+        add(color, "skip", "skip", 2); add(color, "reverse", "reverse", 2); add(color, "attack", "attack", 2);
+      });
+      add("wild", "wild", "wild", 4); add("wild", "attack_wild", "wild-attack", 4);
+    } else if (mode === "uno-no-merci") {
+      COLORS.forEach(color => {
+        for (let n = 0; n <= 9; n++) add(color, n, "number", 3);
+        add(color, "+4", "draw", 2); add(color, "+6", "draw", 2);
+        add(color, "reverse", "reverse", 4); add(color, "skip", "skip", 4);
+      });
+      add("wild", "+10", "wild-draw", 30); add("wild", "+15", "wild-draw", 20); add("wild", "wild", "wild", 12);
+    }
+    this.shuffleDeck(deck);
+    return deck;
+  }
+
+  shuffleDeck(deck) {
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  face(card) {
+    return card && card.light ? card[this.flipSide] : card;
+  }
+
+  startNewGame() {
+    if (!this.isHost && this.isOnlineGuest) return;
+    if (this.players.length < 2) { showNotification("Se necesitan al menos 2 jugadores", "error"); return; }
+    this.gameStarted = true; this.gameEnded = false;
+    this.deck = this.createDeck(this.gameMode);
+    this.currentPlayer = 0; this.direction = 1; this.playerHands = {}; this.chatMessages = [];
+    this.pendingPenalty = 0; this.pendingAttack = false; this.pendingWild = false; this.pendingUnoPlayerId = null;
+    this.flipSide = "light"; this.dosTargets = []; this.dosSelection = [];
+    const handSize = MODE_CONFIG[this.gameMode].handSize;
+    this.players.forEach(player => {
+      this.playerHands[player.id] = [];
+      for (let i = 0; i < handSize; i++) this.playerHands[player.id].push(this.deck.pop());
+    });
+    if (this.gameMode === "dos-express") {
+      while (this.dosTargets.length < 2) {
+        const targetIndex = this.deck.findIndex(card => this.face(card).type === "number");
+        if (targetIndex < 0) break;
+        this.dosTargets.push(this.deck.splice(targetIndex, 1)[0]);
+      }
+      this.discardPile = [];
+      this.currentColor = "";
+    } else {
+      let first;
+      let guard = 0;
+      do { first = this.deck.pop(); guard++; } while (this.face(first).type !== "number" && guard <= 30);
+      this.discardPile = [first];
+      const face = this.face(first);
+      this.currentColor = face.color;
+    }
+    this.chatMessages = [];
+    document.getElementById("lobby").style.display = "none";
+    document.getElementById("gameArea").style.display = "block";
+    const drawText = document.getElementById("drawButtonText");
+    if (drawText) drawText.textContent = this.gameMode === "uno-attack" ? "PULSAR" : "ROBAR";
+    this.addToLog(`¡Comienza ${MODE_CONFIG[this.gameMode].title}! Mazo: ${MODE_CONFIG[this.gameMode].deckSize} cartas.`);
+    this.addChatMessage("system", `🎮 ¡Comienza ${MODE_CONFIG[this.gameMode].title}!`);
+    this.broadcastGameState();
+    this.updateGameDisplay();
+    this.runAITurnIfNeeded();
+  }
+
+  drawFromDeck(playerId, count = 1) {
+    for (let i = 0; i < count; i++) {
+      if (!this.deck.length) {
+        if (this.discardPile.length <= 1) break;
+        const top = this.discardPile.pop();
+        this.deck = this.shuffleDeck(this.discardPile.splice(0));
+        this.discardPile = [top];
+      }
+      if (!this.deck.length) break;
+      this.playerHands[playerId].push(this.deck.pop());
+    }
+  }
+
+  getNextPlayer(from = this.currentPlayer) {
+    const n = this.players.length;
+    return (from + this.direction + n) % n;
+  }
+
+  advanceTurn(skip = 0) {
+    if (this.gameEnded) return;
+    this.currentPlayer = (this.currentPlayer + this.direction * (1 + skip) + this.players.length * 2) % this.players.length;
+    if (this.pendingPenalty > 0) {
+      const target = this.players[this.currentPlayer];
+      const amount = this.pendingPenalty; this.pendingPenalty = 0;
+      this.drawFromDeck(target.id, amount);
+      this.addToLog(`${target.name} roba ${amount} cartas de penalización`);
+      this.addChatMessage("system", `${target.name} roba ${amount} cartas`);
+      this.currentPlayer = this.getNextPlayer();
+    }
+    if (this.pendingAttack) {
+      this.pendingAttack = false;
+      const target = this.players[this.currentPlayer];
+      const burst = [0, 1, 2, 4, 6][Math.floor(Math.random() * 5)];
+      if (burst) this.drawFromDeck(target.id, burst);
+      this.addToLog(`💥 Lanzador: ${target.name} recibe ${burst} carta(s)`);
+      this.currentPlayer = this.getNextPlayer();
+    }
+    this.dosSelection = [];
+    this.updateGameDisplay();
+    this.broadcastGameState();
+    this.runAITurnIfNeeded();
+  }
+
+  canPlayCard(card) {
+    if (!card || this.gameMode === "dos-express" || !this.discardPile.length) return false;
+    const face = this.face(card);
+    const top = this.face(this.discardPile[this.discardPile.length - 1]);
+    return face.type === "wild" || face.type === "wild-draw" || face.type === "wild-attack" || face.color === this.currentColor || String(face.value) === String(top.value);
+  }
+
+  playCard(cardIndex, fromRemote = false) {
+    if (this.gameMode === "dos-express") return this.selectDosCard(cardIndex, fromRemote);
+    const player = this.players[this.currentPlayer];
+    if (!player || !this.playerHands[player.id] || this.pendingWild || !Number.isInteger(cardIndex)) return;
+    if (this.pendingUnoPlayerId && this.pendingUnoPlayerId !== player.id) this.pendingUnoPlayerId = null;
+    if (player.isRemote && this.isHost && !fromRemote) { showNotification("Espera la jugada del jugador remoto", "info"); return; }
+    const hand = this.playerHands[player.id];
+    const card = hand[cardIndex];
+    if (!card || !this.canPlayCard(card)) { showNotification("No puedes jugar esa carta", "error"); return; }
+    hand.splice(cardIndex, 1);
+    this.discardPile.push(card);
+    const face = this.face(card);
+    if (hand.length === 1 && this.gameMode !== "dos-express") this.pendingUnoPlayerId = player.id;
+    this.addToLog(`${player.name} juega ${this.getCardDisplay(card)}`);
+    this.addChatMessage(player.isAI ? "ai" : player.isRemote ? "remote" : "player", `${player.name} juega ${this.getCardDisplay(card)}`);
+    let skip = 0;
+    if (face.type === "reverse") {
+      this.direction *= -1;
+      if (this.players.length === 2) skip = 1;
+      this.addToLog("Se invierte el sentido de juego");
+    } else if (face.type === "skip") {
+      skip = 1;
+    } else if (face.type === "skip-all") {
+      skip = this.players.length - 1;
+      this.addToLog("Todos pierden su turno; juega de nuevo quien lanzó la carta");
+    } else if (face.type === "draw") {
+      this.pendingPenalty += Number(String(face.value).replace("+", "")) || 1;
+    } else if (face.type === "wild-draw") {
+      this.pendingPenalty += face.value === "draw_color" ? 5 : Number(String(face.value).replace("+", "")) || 2;
+      this.pendingWild = true;
+    } else if (face.type === "attack" || face.type === "wild-attack") {
+      this.pendingAttack = true;
+      if (face.type === "wild-attack") this.pendingWild = true;
+    } else if (face.type === "flip") {
+      this.flipSide = this.flipSide === "light" ? "dark" : "light";
+      const activeFace = this.face(card);
+      this.currentColor = activeFace.color === "wild" ? this.currentColor : activeFace.color;
+      this.addToLog(this.flipSide === "dark" ? "🌑 Se activa el lado oscuro" : "☀️ Se activa el lado claro");
+    }
+    if (face.type !== "wild" && face.type !== "wild-draw" && face.type !== "wild-attack" && face.type !== "flip") this.currentColor = face.color;
+    if (hand.length === 0) { this.finishGame(player); return; }
+    if (face.type === "wild" || face.type === "wild-draw" || face.type === "wild-attack") {
+      this.pendingWild = true;
+      if (player.isAI) this.selectColor(this.aiChooseColor(player.id));
+      else if (player.isRemote && this.isHost) this.sendRelay(player.peerId, { type: "request_action", action: "choose_color" });
+      else document.getElementById("colorSelector").style.display = "block";
+      this.updateGameDisplay();
+      this.broadcastGameState();
+      return;
+    }
+    this.advanceTurn(skip);
+  }
+
+  selectColor(color) {
+    if (!COLORS.includes(color)) return;
+    this.currentColor = color;
+    this.pendingWild = false;
+    document.getElementById("colorSelector").style.display = "none";
+    this.addToLog(`Color elegido: ${color}`);
+    this.advanceTurn(0);
+  }
+
+  drawCard(fromRemote = false) {
+    const player = this.players[this.currentPlayer];
+    if (!player || this.pendingWild) return;
+    if (this.pendingUnoPlayerId && this.pendingUnoPlayerId !== player.id) this.pendingUnoPlayerId = null;
+    if (this.gameMode === "dos-express") { this.drawDosCard(fromRemote); return; }
+    if (player.isRemote && this.isHost && !fromRemote) { showNotification("Es el turno del jugador remoto", "info"); return; }
+    if (this.gameMode === "uno-attack") {
+      const burst = [0, 1, 2, 4, 6][Math.floor(Math.random() * 5)];
+      if (burst) this.drawFromDeck(player.id, burst);
+      this.addToLog(`💥 Lanzador activado: ${player.name} recibe ${burst} carta(s)`);
+      this.addChatMessage("system", `${player.name} activa el lanzador: ${burst} carta(s)`);
+    } else {
+      this.drawFromDeck(player.id, 1);
+      this.addToLog(`${player.name} roba una carta`);
+    }
+    this.advanceTurn(0);
+  }
+
+  drawDosCard(fromRemote = false) {
+    const player = this.players[this.currentPlayer];
+    if (!player || (player.isRemote && this.isHost && !fromRemote)) return;
+    this.drawFromDeck(player.id, 1);
+    this.addToLog(`${player.name} no consigue combinación y roba una carta`);
+    this.advanceTurn(0);
+  }
+
+  dosNumber(card, targetValue) {
+    const face = this.face(card);
+    if (face.value === "DOS") return 2;
+    if (face.value === "#") return targetValue;
+    const n = Number(face.value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  findDosSingle(card) {
+    const value = this.dosNumber(card);
+    return this.dosTargets.findIndex(target => this.dosNumber(target) === value || this.face(card).value === "#");
+  }
+
+  findDosPair(a, b) {
+    for (let i = 0; i < this.dosTargets.length; i++) {
+      const targetValue = this.dosNumber(this.dosTargets[i]);
+      if (targetValue == null) continue;
+      const av = this.face(a).value === "#" ? targetValue - this.dosNumber(b) : this.dosNumber(a);
+      const bv = this.face(b).value === "#" ? targetValue - this.dosNumber(a) : this.dosNumber(b);
+      if (av != null && bv != null && av + bv === targetValue) return i;
+    }
+    return -1;
+  }
+
+  selectDosCard(index, fromRemote = false) {
+    const player = this.players[this.currentPlayer];
+    const hand = player && this.playerHands[player.id];
+    if (!hand || (player.isRemote && this.isHost && !fromRemote) || !hand[index]) return;
+    const card = hand[index];
+    const direct = this.findDosSingle(card);
+    if (direct >= 0) { this.completeDosMatch([index], direct); return; }
+    if (!this.dosSelection.length) {
+      this.dosSelection = [index];
+      this.updateGameDisplay();
+      this.broadcastGameState();
+      showNotification("Selecciona una segunda carta para sumar el número central", "info");
+      return;
+    }
+    const first = this.dosSelection[0];
+    if (first === index) { this.dosSelection = []; this.updateGameDisplay(); return; }
+    const pair = this.findDosPair(hand[first], card);
+    if (pair >= 0) { this.completeDosMatch([first, index], pair); return; }
+    this.dosSelection = [index];
+    this.updateGameDisplay();
+    this.broadcastGameState();
+    showNotification("Esa pareja no suma ninguno de los números centrales", "warning");
+  }
+
+  completeDosMatch(indices, targetIndex) {
+    const player = this.players[this.currentPlayer];
+    const hand = this.playerHands[player.id];
+    const removed = indices.map(i => hand[i]);
+    indices.slice().sort((a, b) => b - a).forEach(i => hand.splice(i, 1));
+    this.discardPile.push(...removed);
+    const target = this.dosTargets.splice(targetIndex, 1)[0];
+    this.discardPile.push(target);
+    while (this.dosTargets.length < 2 && this.deck.length) {
+      const targetIndex = this.deck.findIndex(card => this.face(card).type === "number");
+      if (targetIndex < 0) break;
+      this.dosTargets.push(this.deck.splice(targetIndex, 1)[0]);
+    }
+    this.dosSelection = [];
+    this.addToLog(`${player.name} completa una combinación DOS (${indices.length} carta(s))`);
+    if (hand.length === 0) { this.finishGame(player); return; }
+    this.advanceTurn(0);
+  }
+
+  finishGame(player) {
+    this.gameEnded = true;
+    this.addToLog(`🏆 ¡${player.name} gana la partida!`);
+    this.addChatMessage("system", `🏆 ¡${player.name} gana la partida!`);
+    showNotification(`¡${player.name} ha ganado!`, "success");
+    this.broadcastGameState();
+    this.broadcastGameLog(`🏆 ¡${player.name} ha ganado!`);
+    setTimeout(() => {
+      if (!confirm(`¡${player.name} ha ganado! ¿Quieres jugar otra partida?`)) this.returnToLobby();
+      else this.startNewGame();
+    }, 800);
+  }
+
+  aiChooseColor(playerId) {
+    const hand = this.playerHands[playerId] || [];
+    const counts = Object.fromEntries(COLORS.map(c => [c, 0]));
+    hand.forEach(card => { const f = this.face(card); if (counts[f.color] !== undefined) counts[f.color]++; });
+    return COLORS.reduce((best, color) => counts[color] > counts[best] ? color : best, COLORS[0]);
+  }
+
+  aiPlay() {
+    if (this.gameEnded) return;
+    const player = this.players[this.currentPlayer];
+    if (!player || !player.isAI) return;
+    if (this.gameMode === "dos-express") {
+      const hand = this.playerHands[player.id];
+      for (let i = 0; i < hand.length; i++) {
+        const one = this.findDosSingle(hand[i]);
+        if (one >= 0) { this.completeDosMatch([i], one); return; }
+      }
+      for (let i = 0; i < hand.length; i++) for (let j = i + 1; j < hand.length; j++) {
+        const target = this.findDosPair(hand[i], hand[j]);
+        if (target >= 0) { this.completeDosMatch([i, j], target); return; }
+      }
+      this.drawDosCard(); return;
+    }
+    const hand = this.playerHands[player.id];
+    const playable = hand.map((c, i) => ({ c, i })).filter(x => this.canPlayCard(x.c));
+    if (!playable.length) { this.drawCard(); return; }
+    playable.sort((a, b) => this.cardPriority(b.c) - this.cardPriority(a.c));
+    this.playCard(playable[0].i);
+  }
+
+  cardPriority(card) {
+    const f = this.face(card);
+    const value = String(f.value);
+    if (f.type === "wild-draw" || f.type === "wild-attack") return 8;
+    if (f.type === "attack" || f.type === "draw") return 7;
+    if (f.type === "skip" || f.type === "reverse" || f.type === "skip-all") return 6;
+    if (f.type === "wild") return 5;
+    return Number(value) || 0;
+  }
+
+  runAITurnIfNeeded() {
+    const player = this.players[this.currentPlayer];
+    if (player && player.isAI && !this.gameEnded && !this.pendingWild) {
+      document.getElementById("aiThinking").style.display = "block";
+      setTimeout(() => {
+        document.getElementById("aiThinking").style.display = "none";
+        if (this.players[this.currentPlayer]?.isAI && !this.gameEnded) this.aiPlay();
+      }, 900 + Math.random() * 700);
+    }
+  }
+
+  handleRemotePlayCard(peerId, cardIndex) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (!player || this.players[this.currentPlayer]?.id !== player.id || !this.gameStarted) return;
+    this.playCard(cardIndex, true);
+  }
+  handleRemoteDrawCard(peerId) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (!player || this.players[this.currentPlayer]?.id !== player.id || !this.gameStarted) return;
+    this.drawCard(true);
+  }
+  handleRemoteColorSelection(peerId, color) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (!player || this.players[this.currentPlayer]?.id !== player.id || !this.pendingWild) return;
+    this.selectColor(color);
+  }
+  handleRemoteChatMessage(peerId, message) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (!player) return;
+    const clean = String(message || "").trim().slice(0, 100);
+    if (!clean) return;
+    this.addChatMessage("remote", `${player.name}: ${clean}`);
+    this.broadcastChatMessage("remote", `${player.name}: ${clean}`);
+  }
+  handleRemoteCallDos(peerId) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (player && this.players[this.currentPlayer]?.id === player.id && this.playerHands[player.id]?.length === 2) {
+      this.addToLog(`${player.name} dice ¡DOS!`);
+      this.broadcastGameLog(`${player.name} dice ¡DOS!`);
+      this.broadcastGameState();
+    }
+  }
+  handleRemoteCallUno(peerId) {
+    const player = this.players.find(p => p.peerId === peerId);
+    if (player && this.pendingUnoPlayerId === player.id && this.playerHands[player.id]?.length === 1) {
+      this.addToLog(`${player.name} dice ¡UNO!`);
+      this.broadcastGameLog(`${player.name} dice ¡UNO!`);
+      this.pendingUnoPlayerId = null;
+      this.broadcastGameState();
+    }
+  }
+
+  getMyPlayerId() {
+    return this.isOnlineGuest ? this.clientPlayerId : null;
+  }
+
+  makeStateFor(playerId) {
+    const counts = {};
+    this.players.forEach(p => counts[p.id] = (this.playerHands[p.id] || []).length);
+    return {
+      gameMode: this.gameMode, gameStarted: this.gameStarted, gameEnded: this.gameEnded,
+      players: this.players.map(p => ({ id: p.id, name: p.name, isAI: !!p.isAI, isRemote: !!p.isRemote, peerId: p.peerId || null })),
+      currentPlayer: this.currentPlayer, direction: this.direction, currentColor: this.currentColor,
+      discardPile: this.discardPile, deckCount: this.deck.length, dosTargets: this.dosTargets,
+      flipSide: this.flipSide, pendingPenalty: this.pendingPenalty, pendingWild: this.pendingWild,
+      playerCardCounts: counts, myHand: playerId ? (this.playerHands[playerId] || []) : [],
+      chatMessages: this.chatMessages.slice(-20), dosSelection: this.dosSelection, pendingUnoPlayerId: this.pendingUnoPlayerId
+    };
+  }
+
+  broadcastGameState() {
+    if (!this.isHost) return;
+    this.updateGameDisplay();
+    Object.keys(this.connections).forEach(peerId => {
+      const player = this.players.find(p => p.peerId === peerId);
+      if (player) this.sendRelay(peerId, { type: "game_state", state: this.makeStateFor(player.id) });
+    });
+  }
+  broadcastGameLog(message) {
+    if (!this.isHost) return;
+    Object.keys(this.connections).forEach(peerId => this.sendRelay(peerId, { type: "game_log", message }));
+  }
+  broadcastChatMessage(type, content) {
+    if (!this.isHost) return;
+    Object.keys(this.connections).forEach(peerId => this.sendRelay(peerId, { type: "chat_message", messageType: type, content }));
+  }
+
+  handleGameStateUpdate(state) {
+    if (!state) return;
+    this.gameMode = state.gameMode || this.gameMode;
+    this.gameStarted = !!state.gameStarted; this.gameEnded = !!state.gameEnded;
+    this.players = (state.players || []).map(p => ({ ...p, isRemote: p.id !== this.clientPlayerId && !!p.isRemote }));
+    this.currentPlayer = state.currentPlayer || 0; this.direction = state.direction || 1;
+    this.currentColor = state.currentColor || ""; this.discardPile = state.discardPile || [];
+    this.deck = Array(Math.max(0, state.deckCount || 0)).fill(null);
+    this.dosTargets = state.dosTargets || []; this.flipSide = state.flipSide || "light";
+    this.pendingPenalty = state.pendingPenalty || 0; this.pendingWild = !!state.pendingWild;
+    this.dosSelection = state.dosSelection || []; this.pendingUnoPlayerId = state.pendingUnoPlayerId || null;
+    this.playerHands = {};
+    Object.keys(state.playerCardCounts || {}).forEach(id => this.playerHands[id] = Array(state.playerCardCounts[id]).fill(null));
+    if (this.clientPlayerId) this.playerHands[this.clientPlayerId] = state.myHand || [];
+    this.chatMessages = state.chatMessages || this.chatMessages;
+    if (this.gameStarted) {
+      document.getElementById("lobby").style.display = "none";
+      document.getElementById("gameArea").style.display = "block";
+    }
+    this.updateGameDisplay();
+  }
+
+  getCardDisplay(card) {
+    const f = this.face(card) || {};
+    const labels = { skip: "🚫", reverse: "🔄", wild: "🌈", flip: "🔄 FLIP", attack: "💥", attack_wild: "💥🌈", skip_all: "🚫🌍", draw_color: "+5 color", DOS: "DOS", "#": "#️⃣" };
+    return labels[f.value] || String(f.value ?? "?");
+  }
+
+  updateGameDisplay() {
+    if (!this.players.length || !this.gameStarted) return;
+    const current = this.players[this.currentPlayer];
+    if (!current) return;
+    const playersList = document.getElementById("playersList");
+    playersList.innerHTML = "";
+    this.players.forEach((p, index) => {
+      const div = document.createElement("div"); div.className = "player";
+      if (index === this.currentPlayer) div.classList.add("current");
+      if (p.isAI) div.classList.add("ai"); if (p.isRemote) div.classList.add("remote");
+      div.textContent = `${p.name} (${this.playerHands[p.id]?.length || 0})${p.isAI ? " 🤖" : p.isRemote ? " 🌐" : ""}`;
+      playersList.appendChild(div);
+    });
+    const others = document.getElementById("otherPlayers"); others.innerHTML = "";
+    this.players.forEach((p, index) => {
+      if (index === this.currentPlayer) return;
+      const box = document.createElement("div"); box.className = "other-player";
+      const name = document.createElement("div"); name.textContent = p.name;
+      const count = document.createElement("div"); count.className = "card-count"; count.textContent = String(this.playerHands[p.id]?.length || 0);
+      box.append(name, count); others.appendChild(box);
+    });
+    const top = document.getElementById("topCard");
+    const second = document.getElementById("secondTopCard");
+    if (this.gameMode === "dos-express") {
+      top.style.display = "flex"; top.className = "card"; top.textContent = this.dosTargets[0] ? this.getCardDisplay(this.dosTargets[0]) : "—";
+      if (this.dosTargets[0]) top.classList.add(this.face(this.dosTargets[0]).color);
+      second.style.display = "flex"; second.className = "card"; second.textContent = this.dosTargets[1] ? this.getCardDisplay(this.dosTargets[1]) : "—";
+      if (this.dosTargets[1]) second.classList.add(this.face(this.dosTargets[1]).color);
+    } else {
+      second.style.display = "none";
+      const discard = this.discardPile[this.discardPile.length - 1];
+      const f = this.face(discard);
+      top.style.display = "flex"; top.className = `card ${f?.color || "wild"}`; top.textContent = discard ? this.getCardDisplay(discard) : "";
+    }
+    this.updatePlayerHand();
+    document.getElementById("deckCount").textContent = String(this.deck.length);
+    document.getElementById("handCount").textContent = String(this.playerHands[current.id]?.length || 0);
+    document.getElementById("currentPlayerName").textContent = current.name;
+    let modeText = MODE_CONFIG[this.gameMode]?.title || this.gameMode;
+    if (this.gameMode === "uno-flip") modeText += this.flipSide === "dark" ? " | 🌑 Lado oscuro" : " | ☀️ Lado claro";
+    if (this.pendingPenalty > 0) modeText += ` | +${this.pendingPenalty}`;
+    document.getElementById("gameModeDisplay").textContent = modeText;
+    document.getElementById("direction").textContent = this.direction === 1 ? "→" : "←";
+    const handCount = this.playerHands[current.id]?.length || 0;
+    const announceButton = document.getElementById("dosButton");
+    announceButton.textContent = this.gameMode === "dos-express" ? "¡DOS!" : "¡UNO!";
+    let showAnnounce = false;
+    if (this.gameMode === "dos-express") {
+      showAnnounce = (!this.isOnlineGuest || current.id === this.clientPlayerId) && handCount === 2 && !current.isAI;
+    } else if (this.pendingUnoPlayerId) {
+      const unoOwner = this.players.find(p => p.id === this.pendingUnoPlayerId);
+      showAnnounce = !!unoOwner && (this.isOnlineGuest ? unoOwner.id === this.clientPlayerId : !unoOwner.isRemote) && (this.playerHands[unoOwner.id]?.length === 1);
+    }
+    announceButton.style.display = showAnnounce ? "block" : "none";
+    const drawText = document.getElementById("drawButtonText");
+    if (drawText) drawText.textContent = this.gameMode === "uno-attack" ? "PULSAR" : "ROBAR";
+    this.updateChatDisplay();
+  }
+
+  updatePlayerHand() {
+    const container = document.getElementById("playerHand");
+    container.innerHTML = "";
+    const current = this.players[this.currentPlayer];
+    if (!current) return;
+    if (current.isAI) return this.showHandMessage("🤖 Turno de la IA…");
+    if (this.isHost && current.isRemote) return this.showHandMessage("🌐 Turno del jugador remoto…");
+    if (this.isOnlineGuest && current.id !== this.clientPlayerId) return this.showHandMessage("⏳ Esperando tu turno…");
+    const hand = this.playerHands[current.id] || [];
+    hand.forEach((card, index) => {
+      const f = this.face(card);
+      const element = document.createElement("div");
+      element.className = `card ${f?.color || "wild"}`;
+      element.textContent = this.getCardDisplay(card);
+      if (this.gameMode === "dos-express" && this.dosSelection.includes(index)) element.style.outline = "4px solid #ffd700";
+      let playable = this.gameMode === "dos-express" ? this.isDosCardSelectable(index) : this.canPlayCard(card);
+      if (!playable) { element.style.opacity = "0.55"; element.style.cursor = "not-allowed"; }
+      element.onclick = () => {
+        if (this.isOnlineGuest) this.sendRelay("host", { type: "play_card", cardIndex: index });
+        else this.playCard(index);
+      };
+      container.appendChild(element);
+    });
+  }
+
+  showHandMessage(message) {
+    const div = document.createElement("div"); div.style.padding = "20px"; div.style.opacity = "0.75"; div.textContent = message;
+    document.getElementById("playerHand").appendChild(div);
+  }
+
+  isDosCardSelectable(index) {
+    const hand = this.playerHands[this.players[this.currentPlayer]?.id] || [];
+    if (!hand[index]) return false;
+    if (this.findDosSingle(hand[index]) >= 0) return true;
+    if (this.dosSelection.length) return this.findDosPair(hand[this.dosSelection[0]], hand[index]) >= 0;
+    return hand.some((card, other) => other !== index && this.findDosPair(hand[index], card) >= 0);
+  }
+
+  callDos() {
+    if (this.gameMode === "dos-express") {
+      const current = this.players[this.currentPlayer];
+      if (!current || (this.playerHands[current.id]?.length || 0) !== 2) return;
+      this.addToLog(`${current.name} dice ¡DOS!`);
+      this.addChatMessage("player", `${current.name}: ¡DOS!`);
+      if (this.isOnlineGuest) this.sendRelay("host", { type: "call_dos" });
+    } else {
+      const player = this.players.find(p => p.id === this.pendingUnoPlayerId);
+      if (!player || (this.playerHands[player.id]?.length || 0) !== 1) return;
+      this.addToLog(`${player.name} dice ¡UNO!`);
+      this.addChatMessage("player", `${player.name}: ¡UNO!`);
+      if (this.isOnlineGuest) this.sendRelay("host", { type: "call_uno" });
+      this.pendingUnoPlayerId = null;
+    }
+    this.broadcastGameState();
+    document.getElementById("dosButton").style.display = "none";
+  }
+
+  addToLog(message) {
+    const log = document.getElementById("gameLog"); if (!log) return;
+    const line = document.createElement("div"); line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+    log.appendChild(line); log.scrollTop = log.scrollHeight;
+  }
+  addChatMessage(type, content) {
+    this.chatMessages.push({ type, content, timestamp: Date.now() });
+    this.chatMessages = this.chatMessages.slice(-50); this.updateChatDisplay();
+  }
+  updateChatDisplay() {
+    const container = document.getElementById("gameChatMessages"); if (!container) return;
+    container.innerHTML = "";
+    this.chatMessages.slice(-20).forEach(message => {
+      const div = document.createElement("div"); div.className = `message ${message.type}`;
+      const time = new Date(message.timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      const stamp = document.createElement("span"); stamp.style.opacity = "0.7"; stamp.textContent = `[${time}] `;
+      div.append(stamp, document.createTextNode(message.content)); container.appendChild(div);
+    });
+    container.scrollTop = container.scrollHeight;
+  }
+
+  returnToLobby(closeSocket = true) {
+    document.getElementById("gameArea").style.display = "none";
+    document.getElementById("lobby").style.display = "block";
+    this.gameStarted = false; this.gameEnded = false;
+    if (closeSocket && this.ws) this.ws.close();
+    this.ws = null; this.connections = {}; this.pendingPlayers = {}; this.roomConnected = false;
+    this.roomCode = null; this.hostToken = null; this.clientId = null; this.clientPlayerId = null;
+    this.isHost = false; this.isOnlineGuest = false;
+  }
+}
+
+const game = new LocalGame();
+let selectedGameMode = "";
+const gameModes = MODE_CONFIG;
+
+function selectGameMode(mode) {
+  if (!MODE_CONFIG[mode]) return;
+  if (game.ws) game.ws.close();
+  game.players = []; game.aiPlayerCount = 0; game.gameMode = mode; game.isHost = true;
+  game.connections = {}; game.pendingPlayers = {}; game.roomCode = null; game.hostToken = null;
+  selectedGameMode = mode;
+  const config = MODE_CONFIG[mode];
+  document.getElementById("gameModes").style.display = "none";
+  document.getElementById("selectedMode").style.display = "block";
+  document.getElementById("selectedModeTitle").textContent = config.title;
+  document.getElementById("selectedModeDescription").textContent = `${config.description} Mazo: ${config.deckSize} cartas.`;
+  document.getElementById("modePlayerControls").hidden = false;
+  game.updatePlayersDisplay();
+  game.createRoom();
+  showNotification(`${config.title} seleccionadо`, "success");
+}
+
+function backToModes() {
+  game.returnToLobby();
+  selectedGameMode = ""; game.players = []; game.aiPlayerCount = 0;
+  document.getElementById("gameModes").style.display = "block";
+  document.getElementById("selectedMode").style.display = "none";
+  document.getElementById("roomInfo").style.display = "none";
+  document.getElementById("joinRemoteSection").style.display = "block";
+  const controls = document.getElementById("modePlayerControls"); if (controls) controls.hidden = false;
+  game.updatePlayersDisplay();
+}
+
+function addPlayer() {
+  const input = document.getElementById("playerName");
+  if (!input.value.trim()) return showNotification("Escribe el nombre del jugador", "error");
+  if (game.addPlayer(input.value.trim(), false)) { showNotification(`${input.value.trim()} añadido`, "success"); input.value = ""; }
+}
+function addAIPlayer() {
+  const n = game.aiPlayerCount + 1;
+  const name = `IA ${n}`;
+  if (game.addPlayer(name, true)) showNotification(`${name} añadida`, "success");
+}
+function createRoom() { game.createRoom(); }
+function joinRemoteRoom() {
+  const code = document.getElementById("remoteRoomCode").value.trim();
+  const name = document.getElementById("remotePlayerName").value.trim();
+  if (!code || !name) return showNotification("Introduce el código y tu nombre", "error");
+  game.joinRemoteRoom(code, name);
+}
+function startGame() {
+  if (!game.isHost) return;
+  if (game.players.length < 2) return showNotification("Se necesitan al menos 2 jugadores", "error");
+  game.startNewGame();
+}
+function drawCard() {
+  const current = game.players[game.currentPlayer];
+  if (game.isOnlineGuest) { game.sendRelay("host", { type: "draw_card" }); return; }
+  if (current?.isAI) return showNotification("Es el turno de la IA", "info");
+  if (current?.isRemote) return showNotification("Es el turno de un jugador remoto", "info");
+  game.drawCard();
+}
+function selectColor(color) {
+  const current = game.players[game.currentPlayer];
+  if (game.isOnlineGuest) { game.sendRelay("host", { type: "select_color", color }); return; }
+  if (current?.isRemote) return;
+  game.selectColor(color);
+}
+function callDos() { game.callDos(); }
+function sendGameMessage() {
+  const input = document.getElementById("gameChatInput"); const message = input.value.trim().slice(0, 100);
+  if (!message) return;
+  if (game.isOnlineGuest) game.sendRelay("host", { type: "chat_message", message });
+  else {
+    const player = game.players[game.currentPlayer];
+    game.addChatMessage("player", `${player?.name || "Jugador"}: ${message}`);
+    game.broadcastChatMessage("player", `${player?.name || "Jugador"}: ${message}`);
+  }
+  input.value = "";
+}
+function showNotification(message, type = "info") {
+  const notification = document.createElement("div"); notification.className = "notification";
+  const colors = { success: "#27ae60", error: "#e74c3c", warning: "#f39c12", info: "#3498db" };
+  notification.style.background = colors[type] || colors.info;
+  notification.textContent = message; document.body.appendChild(notification);
+  setTimeout(() => notification.style.transform = "translateX(0)", 30);
+  setTimeout(() => { notification.style.transform = "translateX(110%)"; setTimeout(() => notification.remove(), 350); }, 4500);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("gameChatInput")?.addEventListener("keydown", e => { if (e.key === "Enter") sendGameMessage(); });
+  document.getElementById("playerName")?.addEventListener("keydown", e => { if (e.key === "Enter") addPlayer(); });
+  document.getElementById("remotePlayerName")?.addEventListener("keydown", e => { if (e.key === "Enter") joinRemoteRoom(); });
+  document.getElementById("remoteRoomCode")?.addEventListener("keydown", e => { if (e.key === "Enter") joinRemoteRoom(); });
+});
+
+</script>
+
+</body></html>
